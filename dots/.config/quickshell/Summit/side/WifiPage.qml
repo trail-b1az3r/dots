@@ -33,7 +33,7 @@ Item {
                 duration: 900
             }
         }
-        Switch {
+        OnOff {
             anchors.verticalCenter: parent.verticalCenter
             checked: Network.enabled
             onToggled: Network.setEnabled(!Network.enabled)

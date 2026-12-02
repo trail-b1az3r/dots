@@ -369,7 +369,14 @@ other two shells' units.
 - **Settings** (Super+I) opens on a Summit page while Summit is the shell: popups, do not disturb, the important
   notifications and how sure the model must be, the side menu's edge, the brightness button, hypr mode's glow and
   the fonts (`~/.config/halcyon/summit.json`). The Halcyon shell's own pages (its bar, background, interface,
-  services) are left out, and so is what only it can do on the Halcyon page.
+  services) are left out, and so is what only it can do on the Halcyon page. If Settings does not open, a
+  notification says why, and the whole log is `~/.cache/halcyon/settings.log`.
+- **Colours** (Settings > Summit > Colours) go over the theme's: an accent (the theme's, a preset, or any `#RRGGBB`;
+  text on it turns black or white to read), and the glass's tone (neutral, the theme's surface, or the accent's)
+  and strength. Summit changes at once; its Rofi menus follow (`halcyon summit-colors`, which Settings runs). "The
+  theme's colours again" clears them.
+- **Tray**: a click opens the app, a right click its menu, which Summit draws itself (a menu-only icon opens it on a
+  click). Wayscriber's pencil shows and hides the drawing overlay, as Super+Shift+D does.
 - **Icons** in the bar and the menus come from Summit Symbols, which Summit's package installs for every user. If
   fontconfig cannot find it, the menus say what they are in words rather than showing an icon's name.
 - **Documents** is a tab in the app launcher (Super, then Tab), and `rofi-menu docs` on its own: type words and press

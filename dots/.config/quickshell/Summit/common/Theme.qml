@@ -22,18 +22,28 @@ Singleton {
     readonly property color surfaceHigh: c.surface_high ?? "#18243A"
     readonly property color text: c.text ?? "#E8EDF6"
     readonly property color muted: c.muted ?? "#93A0B6"
-    readonly property color accent: c.accent ?? "#9CC0FF"
-    readonly property color accentText: c.accent_text ?? "#0B1A33"
+    // Your own colours (Settings > Summit > Colours, ~/.config/halcyon/summit.json "colors") over the theme's: an
+    // accent, and the glass's strength and tone. An accent of yours gets its text colour worked out to read on it.
+    readonly property bool ownAccent: /^#[0-9a-fA-F]{6}$/.test(prefsColors.accent ?? "")
+    readonly property color accent: ownAccent ? prefsColors.accent : (c.accent ?? "#9CC0FF")
+    readonly property color accentText: ownAccent ? (luminance(accent) > 0.55 ? "#101418" : "#FFFFFF") : (c.accent_text ?? "#0B1A33")
     readonly property color warm: c.warm ?? "#E8C79A"
     readonly property color outline: c.outline ?? "#FFFFFF"
     // Frosted glass: how much of the surface colour tints the blurred wallpaper behind the bars, menus and popups.
-    readonly property real glassTint: data.glass_tint ?? data.bar_opacity ?? 0.42
+    readonly property real glassTint: (prefsColors.glass_tint ?? -1) >= 0 ? prefsColors.glass_tint : (data.glass_tint ?? data.bar_opacity ?? 0.42)
     readonly property real barOpacity: glassTint
 
-    // The frost's own colour: the theme's surface with its hue taken out, as light or dark as it is. Glass tinted with
-    // the surface itself took on the theme's colour (HyperNeo v2's navy turned every pane blue); the accent is kept for
-    // what is active.
-    readonly property color glass: Qt.hsla(0, 0, surface.hslLightness, 1)
+    // The frost's own colour. "neutral" (the default): the theme's surface with its hue taken out, as light or dark as
+    // it is (glass tinted with the surface itself took on the theme's colour: HyperNeo v2's navy turned every pane
+    // blue). "theme": the surface as it is. "accent": the surface's lightness in the accent's hue.
+    readonly property string glassTone: prefsColors.glass_tone ?? "neutral"
+    readonly property color glass: glassTone === "theme" ? surface
+        : glassTone === "accent" ? Qt.hsla(accent.hslHue, Math.min(0.45, accent.hslSaturation), surface.hslLightness, 1)
+        : Qt.hsla(0, 0, surface.hslLightness, 1)
+
+    function luminance(colour) {
+        return 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b;
+    }
 
     function alpha(colour, a) {
         return Qt.rgba(colour.r, colour.g, colour.b, a);
@@ -76,9 +86,10 @@ Singleton {
         onLoadFailed: root.rightFont = false
     }
 
-    // The fonts chosen in Settings (services/Prefs.qml has the rest of that file).
+    // The fonts and colours chosen in Settings (services/Prefs.qml has the rest of that file).
     property string prefsText: ""
     property string prefsCode: ""
+    property var prefsColors: ({})
     FileView {
         path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/halcyon/summit.json"
         watchChanges: true
@@ -86,17 +97,20 @@ Singleton {
         onFileChanged: reload()
         onLoaded: {
             try {
-                const fonts = JSON.parse(text())?.fonts ?? {};
-                root.prefsText = fonts.text ?? "";
-                root.prefsCode = fonts.code ?? "";
+                const prefs = JSON.parse(text()) ?? {};
+                root.prefsText = prefs.fonts?.text ?? "";
+                root.prefsCode = prefs.fonts?.code ?? "";
+                root.prefsColors = typeof prefs.colors === "object" && prefs.colors !== null ? prefs.colors : {};
             } catch (e) {
                 root.prefsText = "";
                 root.prefsCode = "";
+                root.prefsColors = {};
             }
         }
         onLoadFailed: {
             root.prefsText = "";
             root.prefsCode = "";
+            root.prefsColors = {};
         }
     }
     // The icons: Summit's own cut of Material Symbols Rounded (assets/fonts, Apache-2.0), with every icon it draws and

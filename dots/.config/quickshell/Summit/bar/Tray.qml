@@ -5,12 +5,19 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.common
+import qs.services
 
-// Tray icons, monochrome-calm: click to open the app, right-click for its menu.
+// Tray icons, monochrome-calm: click to open the app, right-click for its menu (Summit's own, TrayMenu.qml). An icon
+// that is only a menu opens it on a click too. Wayscriber's pencil has no click of its own (its tray answers only
+// with a menu), so a click shows or hides the drawing overlay, as Super+Shift+D does.
 Row {
     id: root
     spacing: 2
     visible: SystemTray.items.values.length > 0
+
+    TrayMenu {
+        id: menu
+    }
 
     Repeater {
         model: SystemTray.items
@@ -32,11 +39,14 @@ Row {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => {
-                    if (mouse.button === Qt.LeftButton && !slot.modelData.onlyMenu) {
+                    if (mouse.button === Qt.LeftButton && slot.modelData.id === "wayscriber") {
+                        Quickshell.execDetached([Actions.halcyon + "/halcyon-theme", "annotate", "toggle"]);
+                    } else if (mouse.button === Qt.LeftButton && !slot.modelData.onlyMenu) {
                         slot.modelData.activate();
                     } else if (slot.modelData.hasMenu) {
-                        const p = slot.mapToItem(null, 0, slot.height + 6);
-                        slot.modelData.display(slot.QsWindow.window, p.x, p.y);
+                        // Under the icon, its right edge with the icon's, kept on the screen.
+                        const p = slot.mapToItem(null, slot.width - menu.implicitWidth, slot.height + 8);
+                        menu.openFor(slot.modelData, slot.QsWindow.window, Math.max(8, p.x), p.y);
                     }
                 }
             }

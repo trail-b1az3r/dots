@@ -134,7 +134,7 @@ Scope {
                     // The last page stays drawn while it slides away.
                     property string page: ""
                     Connections {
-                        target: State
+                        target: SummitState
                         function onSideMenuPageChanged() { if (SummitState.sideMenuPage !== "") sub.page = SummitState.sideMenuPage; }
                     }
                     Loader {
