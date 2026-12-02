@@ -86,7 +86,7 @@ ContentPage {
 
         ContentSubsection {
             title: Translation.tr("Important notifications")
-            tooltip: Translation.tr("A tiny model on this computer reads each notification (its app, title and text: nothing is sent anywhere) and decides whether it matters now: a code, a call, someone who needs you, a meeting about to start, something that failed. Those open under the clock, wider and with a one-line summary, then fade after three seconds. Never over a fullscreen app.")
+            tooltip: Translation.tr("A tiny model on this computer reads each notification (its app, title and text: nothing is sent anywhere) and decides whether it matters now: a code, a call, someone who needs you, a meeting about to start, something that failed. Those open under the clock, wider and with a one-line summary, then fade after three seconds. Never over a fullscreen app. How sure it must be: higher lets fewer through; the rest show as ordinary popups.")
 
             ConfigSwitch {
                 buttonIcon: "neurology"
@@ -102,9 +102,6 @@ ContentPage {
                 stepSize: 5
                 value: Math.round(page.get("notifications.threshold", 0.6) * 100)
                 onValueChanged: page.set("notifications.threshold", value / 100)
-                StyledToolTip {
-                    text: Translation.tr("Higher lets fewer through: only what it is very sure about. The rest show as ordinary popups.")
-                }
             }
         }
     }
@@ -153,6 +150,100 @@ ContentPage {
             onCheckedChanged: page.set("hypr_mode.glow", checked)
             StyledToolTip {
                 text: Translation.tr("While hypr mode is on (Super+Ctrl+H) a glow traces round every screen. Its keys always show above the dock, and HYPR on the bar.")
+            }
+        }
+    }
+
+    // Colours: Summit takes them at once; Rofi's menus with `halcyon summit-colors`, run a moment after a change.
+    readonly property string tool: `${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprland/halcyon/halcyon-theme`
+    Timer {
+        id: rofiColours
+        interval: 600
+        onTriggered: Quickshell.execDetached([page.tool, "summit-colors"])
+    }
+    function setColour(key, value) {
+        if (!page.ready)
+            return;
+        page.set("colors." + key, value);
+        rofiColours.restart();
+    }
+    readonly property var accents: [
+        { displayName: Translation.tr("The theme's"), icon: "palette", value: "" },
+        { displayName: Translation.tr("Sky"), icon: "water_drop", value: "#7DB7FF" },
+        { displayName: Translation.tr("Teal"), icon: "waves", value: "#5ED3C3" },
+        { displayName: Translation.tr("Green"), icon: "eco", value: "#8BD67A" },
+        { displayName: Translation.tr("Amber"), icon: "wb_sunny", value: "#F2C66D" },
+        { displayName: Translation.tr("Coral"), icon: "local_fire_department", value: "#FF9E80" },
+        { displayName: Translation.tr("Rose"), icon: "local_florist", value: "#F28BA8" },
+        { displayName: Translation.tr("Violet"), icon: "auto_awesome", value: "#B79CFF" }
+    ]
+
+    ContentSection {
+        icon: "palette"
+        title: Translation.tr("Colours")
+
+        ContentSubsection {
+            title: Translation.tr("Accent")
+            tooltip: Translation.tr("What is on or picked: the active workspace, switched-on toggles, sliders, the keys' icons. The theme's own, one of these, or any colour as #RRGGBB. Text on it turns black or white, whichever reads.")
+            ConfigSelectionArray {
+                currentValue: page.accents.some(a => a.value === page.get("colors.accent", "")) ? page.get("colors.accent", "") : "custom"
+                onSelected: newValue => page.setColour("accent", newValue)
+                options: page.accents
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                // A swatch of the accent as it is now.
+                Rectangle {
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    radius: 17
+                    color: /^#[0-9a-fA-F]{6}$/.test(page.get("colors.accent", "")) ? page.get("colors.accent", "") : Appearance.colors.colPrimary
+                    border.width: 1
+                    border.color: Appearance.colors.colOutlineVariant
+                }
+                MaterialTextField {
+                    id: customAccent
+                    Layout.fillWidth: true
+                    placeholderText: Translation.tr("Your own accent: #RRGGBB, then Enter")
+                    text: page.accents.some(a => a.value === page.get("colors.accent", "")) ? "" : page.get("colors.accent", "")
+                    onAccepted: {
+                        const value = text.trim().replace(/^([0-9a-fA-F]{6})$/, "#$1");
+                        if (/^#[0-9a-fA-F]{6}$/.test(value))
+                            page.setColour("accent", value.toUpperCase());
+                    }
+                }
+            }
+        }
+
+        ContentSubsection {
+            title: Translation.tr("Glass")
+            tooltip: Translation.tr("The frost on the bar, the dock, the menus and popups: neutral (the theme's lightness, no colour; the default), the theme's surface colour, or tinted with the accent. Stronger frost hides more of the wallpaper behind it.")
+            ConfigSelectionArray {
+                currentValue: page.get("colors.glass_tone", "neutral")
+                onSelected: newValue => page.setColour("glass_tone", newValue)
+                options: [
+                    { displayName: Translation.tr("Neutral"), icon: "contrast", value: "neutral" },
+                    { displayName: Translation.tr("The theme's"), icon: "palette", value: "theme" },
+                    { displayName: Translation.tr("The accent's"), icon: "colorize", value: "accent" }
+                ]
+            }
+            ConfigSpinBox {
+                icon: "opacity"
+                text: Translation.tr("Frost (%; 0 is the theme's)")
+                from: 0
+                to: 90
+                stepSize: 5
+                value: Math.round(Math.max(0, page.get("colors.glass_tint", -1)) * 100)
+                onValueChanged: page.setColour("glass_tint", value === 0 ? -1 : value / 100)
+            }
+        }
+
+        RippleButtonWithIcon {
+            materialIcon: "restart_alt"
+            mainText: Translation.tr("The theme's colours again")
+            onClicked: {
+                page.set("colors", {});
+                rofiColours.restart();
             }
         }
     }

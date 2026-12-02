@@ -40,6 +40,7 @@ Effects levels:
     off     plain blur; no shader, translucency or native glass variants.
 """
 
+import colorsys
 import itertools
 import json
 import os
@@ -680,8 +681,50 @@ def neutral(colour):
     return "#%02X%02X%02X" % (level, level, level)
 
 
-def summit_rofi(colours):
-    """Rofi's colours for Summit's menus (~/.config/rofi/summit.rasi names them)."""
+# Your own colours for Summit (Settings > Summit > Colours): "colors" in ~/.config/halcyon/summit.json, over the theme's.
+SUMMIT_PREFS = CONFIG / "halcyon/summit.json"
+
+
+def summit_own_colours():
+    """{accent, glass_tone, glass_tint} that you set for Summit (empty when none)."""
+    try:
+        data = json.loads(SUMMIT_PREFS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    own = data.get("colors") if isinstance(data, dict) else None
+    return own if isinstance(own, dict) else {}
+
+
+def readable_on(colour):
+    """Black or white, whichever reads on #RRGGBB (as Summit works it out for an accent of yours)."""
+    r, g, b = (int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return "#101418" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 else "#FFFFFF"
+
+
+def with_own_colours(colours, own=None):
+    """The theme's Summit colours with yours over them."""
+    own = summit_own_colours() if own is None else own
+    out = dict(colours)
+    accent = str(own.get("accent") or "")
+    if HEX.match(accent):
+        out["accent"] = accent.upper()
+        out["accent_text"] = readable_on(accent)
+    return out
+
+
+def tinted(colour, accent):
+    """#RRGGBB's lightness in the accent's hue (Summit's "accent" glass)."""
+    r, g, b = (int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    _, light, _ = colorsys.rgb_to_hls(r, g, b)
+    ar, ag, ab = (int(accent[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    hue, _, sat = colorsys.rgb_to_hls(ar, ag, ab)
+    return "#%02X%02X%02X" % tuple(round(v * 255) for v in colorsys.hls_to_rgb(hue, light, min(0.45, sat)))
+
+
+def summit_rofi(colours, own=None):
+    """Rofi's colours for Summit's menus (~/.config/rofi/summit.rasi names them): the theme's, with yours over them."""
+    own = summit_own_colours() if own is None else own
+    colours = with_own_colours(colours, own)
     names = {"background": "bg", "surface": "surface", "surface_high": "surface-high", "text": "fg",
              "muted": "muted", "accent": "accent", "accent_text": "accent-fg", "warm": "warm"}
     lines = ["/* Written by halcyon-theme for Summit's Rofi menus: the active theme's colours. */", "* {"]
@@ -689,10 +732,32 @@ def summit_rofi(colours):
         lines.append(f"    {name}: {colours[key]};")
     # Frosted glass: the window and its panes are translucent, and Hyprland blurs behind them. The frost is neutral (the
     # surface's lightness without its hue), as in Summit: tinted with the surface, the menus took on the theme's colour.
-    lines.append(f"    bg-alpha: {neutral(colours['surface'])}8C;")
-    lines.append(f"    pane: {neutral(colours['surface_high'])}99;")
+    # Your glass tone and strength, as Summit has them.
+    tone = own.get("glass_tone") or "neutral"
+
+    def frost(colour):
+        return colour if tone == "theme" else tinted(colour, colours["accent"]) if tone == "accent" else neutral(colour)
+
+    strength = own.get("glass_tint")
+    alpha = 0x8C if not isinstance(strength, (int, float)) or not 0 <= strength <= 1 else round(80 + strength * 140)
+    lines.append(f"    bg-alpha: {frost(colours['surface'])}{min(alpha, 255):02X};")
+    lines.append(f"    pane: {frost(colours['surface_high'])}99;")
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def cmd_summit_colors(_args):
+    """`halcyon summit-colors`: Summit's Rofi colours again, after you changed yours in Settings."""
+    try:
+        data = json.loads(SUMMIT_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    colours = data.get("colors") if isinstance(data, dict) else None
+    if not isinstance(colours, dict) or not colours:
+        colours = summit_colours({})   # the defaults: no theme has run Summit yet
+    write_atomic(SUMMIT_ROFI, summit_rofi(colours))
+    print(f"wrote {SUMMIT_ROFI}")
+    return 0
 
 
 def seed_summit(theme, wallpaper):
@@ -1981,6 +2046,28 @@ def cmd_cursor(args):
 
 SETTINGS_TITLE = "Halcyon Settings"     # settings.qml's window title
 SETTINGS_LAUNCH = HALCYON_STATE / "settings-launch"
+SETTINGS_LOG = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "halcyon/settings.log"
+SETTINGS_WATCH = 6        # seconds: a Settings still running by then has opened
+
+
+def last_error(log):
+    """The last line of a log that says what went wrong (Quickshell's ERROR lines first), for a notification."""
+    try:
+        lines = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+                 for line in log.read_text(encoding="utf-8", errors="replace").splitlines()]
+    except OSError:
+        return "it stopped at once"
+    errors = [line for line in lines if "ERROR" in line or "rror" in line]
+    picked = (errors or [line for line in lines if line] or ["it stopped at once"])[-1]
+    return picked[:240]
+
+
+def settings_failed(reason):
+    print(f"Settings did not open: {reason}", file=sys.stderr)
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "Halcyon", "-u", "critical", "Settings did not open",
+                        f"{reason}\nThe whole log: {SETTINGS_LOG}"], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def hyprctl_json(what):
@@ -2028,10 +2115,24 @@ def cmd_settings(_args):
     except OSError:
         pass
     if not shutil.which("qs") or not settings_qml.is_file():
+        settings_failed("the Settings app (qs -p ~/.config/quickshell/ii/settings.qml) is not installed")
         raise ThemeError("the Settings app (qs -p ~/.config/quickshell/ii/settings.qml) is not available")
     write_atomic(SETTINGS_LAUNCH, f"{os.getpid()}\n")
-    subprocess.Popen(["qs", "-p", str(settings_qml)], stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    # What it says goes to a log, and a start that fails is said on the screen: from a key or Summit's side menu
+    # there is no terminal, and a Settings that never came had nothing to show for it.
+    SETTINGS_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(SETTINGS_LOG, "wb") as log:
+        proc = subprocess.Popen(["qs", "-p", str(settings_qml)], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                start_new_session=True)
+    try:
+        code = proc.wait(timeout=SETTINGS_WATCH)
+    except subprocess.TimeoutExpired:
+        return 0          # still running: it opened
+    if code != 0:
+        SETTINGS_LAUNCH.unlink(missing_ok=True)   # nothing is on its way: the next press tries again
+        settings_failed(last_error(SETTINGS_LOG))
+        return 1
+    return 0
     return 0
 
 
@@ -2991,6 +3092,7 @@ COMMANDS = {
     "menu": cmd_menu, "check": cmd_check, "render": cmd_render, "detach": cmd_detach,
     "effects": cmd_effects, "banner": cmd_banner, "refresh": cmd_refresh,
     "settings": cmd_settings, "cursor": cmd_cursor, "shell": cmd_shell,
+    "summit-colors": cmd_summit_colors,
 }
 
 

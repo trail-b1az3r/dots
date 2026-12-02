@@ -353,6 +353,68 @@ class CheatsheetTests(unittest.TestCase):
         self.assertIn('namespace = "summit-cheatsheet"', lua)
 
 
+class FixesTests(unittest.TestCase):
+    def test_no_bare_state_and_no_switch_clash(self):
+        import re
+        for path in SUMMIT.rglob("*.qml"):
+            text = path.read_text(encoding="utf-8")
+            # QtQuick's own State type: the side menu's pages listened to it and stayed blank.
+            self.assertIsNone(re.search(r"(?<![A-Za-z.])State\b(?!\.)", re.sub(r"//.*", "", text)), path.name)
+        self.assertFalse((SUMMIT / "side/Switch.qml").exists())   # a page importing QtQuick.Controls got Qt's
+        self.assertIn("OnOff {", read("side/WifiPage.qml"))
+        self.assertIn("target: SummitState", read("side/SideMenu.qml"))
+        self.assertIn("function sideMenuPage(page: string): void", read("shell.qml"))
+
+    def test_the_tray_draws_its_own_menus(self):
+        tray = read("bar/Tray.qml")
+        self.assertNotIn(".display(", tray)                         # the compositor had nowhere to show those
+        self.assertIn("menu.openFor(slot.modelData", tray)
+        self.assertIn('slot.modelData.id === "wayscriber"', tray)  # its pencil toggles the drawing overlay
+        self.assertIn('"annotate", "toggle"', tray)
+        self.assertIn("QsMenuOpener {", read("bar/TrayMenu.qml"))
+
+    def test_settings_says_why_it_did_not_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "bin").mkdir()
+            log = tmp / "log"
+            for name, body in (("qs", 'echo "  ERROR:   caused by @settings.qml[1:1]: Type Foo unavailable"; exit 1'),
+                               ("notify-send", f'echo "notify $*" >> "{log}"'),
+                               ("hyprctl", 'echo "[]"')):
+                (tmp / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+                (tmp / "bin" / name).chmod(0o755)
+            env = {"PATH": f"{tmp / 'bin'}:/usr/bin:/bin", "HOME": str(tmp), "XDG_CONFIG_HOME": str(ROOT / "dots/.config"),
+                   "XDG_STATE_HOME": str(tmp / "state"), "XDG_CACHE_HOME": str(tmp / "cache"),
+                   "HYPRLAND_INSTANCE_SIGNATURE": "x"}
+            done = subprocess.run([sys.executable, str(HALCYON / "halcyon-theme"), "settings"], env=env,
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("Settings did not open", log.read_text())
+            self.assertIn("Type Foo unavailable", log.read_text())
+            self.assertTrue((tmp / "cache/halcyon/settings.log").is_file())
+        settings = (II / "settings.qml").read_text()
+        self.assertIn("onPagesChanged:", settings)   # Summit's page first, even when that is known late
+
+
+class ColourTests(unittest.TestCase):
+    def test_your_colours_over_the_themes(self):
+        theme_qml = read("common/Theme.qml")
+        self.assertIn("readonly property bool ownAccent", theme_qml)
+        self.assertIn('glassTone === "accent"', theme_qml)
+        colours = theme.summit_colours(theme.load("hyperneo-v2"))
+        plain = theme.summit_rofi(colours, {})
+        self.assertIn("bg-alpha: #1E1E1E8C;", plain)                     # none set: the theme's, as before
+        own = theme.summit_rofi(colours, {"accent": "#F2C66D", "glass_tone": "accent", "glass_tint": 0.7})
+        self.assertIn("accent: #F2C66D;", own)
+        self.assertIn("accent-fg: #101418;", own)                       # dark text on a light accent
+        self.assertNotIn("#1E1E1E", own)
+        self.assertIn('"summit-colors": cmd_summit_colors', (HALCYON / "halcyon-theme").read_text())
+        page = (II / "modules/settings/SummitConfig.qml").read_text()
+        for key in ('page.setColour("accent"', 'page.setColour("glass_tone"', 'page.setColour("glass_tint"',
+                    '"summit-colors"'):
+            self.assertIn(key, page)
+
+
 class GameModeTests(unittest.TestCase):
     def test_game_mode_is_a_state_file_hyprland_reads(self):
         lua = (HALCYON / "gamemode.lua").read_text()

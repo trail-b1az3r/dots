@@ -91,6 +91,12 @@ ApplicationWindow {
         allPages.find(p => p.component === "modules/settings/About.qml")
     ]
     readonly property var pages: RunningShell.summit ? summitPages : allPages
+    // Which shell runs can be known only after the first page has loaded: start again from the first page then.
+    onPagesChanged: {
+        root.currentPage = 0;
+        if (pageLoader.status !== Loader.Null)
+            pageLoader.source = root.pages[0].component;
+    }
     property int currentPage: 0
 
     // ── Search ──────────────────────────────────────────────────────────────────────────────────────────────

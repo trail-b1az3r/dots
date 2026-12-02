@@ -16,8 +16,9 @@ Singleton {
     readonly property bool summit: root.name === "Summit"
 
     FileView {
-        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/halcyon/desktop-shell"
+        // Before the path: set after it, the first read would already have gone off on its own.
         blockLoading: true
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/halcyon/desktop-shell"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

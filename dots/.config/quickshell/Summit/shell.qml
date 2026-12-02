@@ -80,6 +80,11 @@ ShellRoot {
         function hyprkeys(): void { cheatsheet.toggle("hypr"); }
         // The side menu on the focused screen.
         function sideMenu(): void { SummitState.toggleSideMenu(Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]); }
+        // The side menu at one of its pages: "wifi", "bluetooth" or "sound" ("" the main one).
+        function sideMenuPage(page: string): void {
+            SummitState.openSideMenu(Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]);
+            SummitState.sideMenuPage = page;
+        }
         // RightFont everywhere, until Summit restarts (halcyon fonts right-font).
         function rightFont(on: bool): void { Theme.rightFont = on; }
     }

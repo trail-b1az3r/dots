@@ -38,6 +38,7 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("cursor size N", "cursor size in pixels (16-96)"),
         ("placement [MODE|--list]", "where a new window opens: golden, golden-plus, golden-plus-dwindle, cursor, stacked, side-by-side or mondrian"),
         ("settings", "open the Settings app"),
+        ("summit-colors", "Summit's menus in your colours again (Settings > Summit > Colours runs it)"),
     ]),
     ("Plus Tiles and the config", [
         ("plus", "the Plus Tiles settings as Hyprland gets them (needs hyprland-plus to take effect)"),

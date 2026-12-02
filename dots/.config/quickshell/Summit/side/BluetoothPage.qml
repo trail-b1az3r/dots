@@ -22,7 +22,7 @@ Item {
         width: parent.width
         title: "Bluetooth"
         onBack: root.back()
-        Switch {
+        OnOff {
             anchors.verticalCenter: parent.verticalCenter
             checked: root.adapter?.enabled ?? false
             onToggled: {

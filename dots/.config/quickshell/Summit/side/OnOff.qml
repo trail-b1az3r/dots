@@ -1,7 +1,7 @@
 import QtQuick
 import qs.common
 
-// An on/off switch, as the battery popup's.
+// An on/off switch, as the battery popup's. (Not "Switch": a page that imports QtQuick.Controls got that one instead.)
 Rectangle {
     id: root
     property bool checked: false
