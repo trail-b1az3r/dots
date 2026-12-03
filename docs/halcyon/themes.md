@@ -364,8 +364,9 @@ other two shells' units.
 - **Fonts**: text is Summit Sans, Google Sans Flex modified for Summit (its rounded ends, upright and normal width
   fixed in, renamed as the font's trademark terms ask; SIL Open Font License; `tools/summit-fonts/make_sans.py`), and
   code (keys, codes, the timer, the clipboard) is Iosevka Nerd Font when it is installed. `halcyon fonts
-  right-font` puts all of Summit and its menus in RightFont, "the most confusing font possible", until you restart
-  (`halcyon fonts right-font off` sooner); so does installing it with `halcyon fonts install right-font`.
+  right-font` puts all of Summit and its menus in RightFont, "the most confusing font possible", until Summit or
+  the computer restarts (`halcyon fonts right-font off`, or Settings > Summit > Fonts > Readable again, sooner); so
+  does installing it with `halcyon fonts install right-font`.
 - **Settings** (Super+I) opens on a Summit page while Summit is the shell: popups, do not disturb, the important
   notifications and how sure the model must be, the side menu's edge, the brightness button, hypr mode's glow and
   the fonts (`~/.config/halcyon/summit.json`). The Halcyon shell's own pages (its bar, background, interface,
@@ -375,6 +376,11 @@ other two shells' units.
   text on it turns black or white to read), and the glass's tone (neutral, the theme's surface, or the accent's)
   and strength. Summit changes at once; its Rofi menus follow (`halcyon summit-colors`, which Settings runs). "The
   theme's colours again" clears them.
+- **Workspaces** show the icons of the apps open in each: an app once however many windows it has there (a small
+  count says how many), several apps combined into one overlapping stack (three, then "+N"). An empty one is a dot.
+- **The wall between monitors** (hyprland-plus's monitor wall): while you drag a window against an edge another
+  monitor shares, that monitor's edge bulges in Summit's accent where it would come through, and ripples when it
+  gives. Settings > Summit > Windows turns it off.
 - **Tray**: a click opens the app, a right click its menu, which Summit draws itself (a menu-only icon opens it on a
   click). Wayscriber's pencil shows and hides the drawing overlay, as Super+Shift+D does.
 - **Icons** in the bar and the menus come from Summit Symbols, which Summit's package installs for every user. If

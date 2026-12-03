@@ -44,6 +44,9 @@ ShellRoot {
         delegate: HyprFrame {}
     }
 
+    // The wall between monitors: the other monitor's edge bulges while a dragged window pushes against it.
+    MonitorWall {}
+
     // The keys cheat sheet (Super+/, Super+Shift+/ the hypr keys).
     Cheatsheet {
         id: cheatsheet

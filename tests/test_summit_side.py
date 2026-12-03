@@ -428,3 +428,33 @@ class GameModeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkspaceAndWallTests(unittest.TestCase):
+    def test_workspaces_show_their_apps_combined(self):
+        ws = read("bar/Workspaces.qml")
+        for needle in ("function appsIn(", "known.count += 1", "IconImage", "slice(0, 3)", '"+" + (slot.apps.length - 3)',
+                       "Hyprland.refreshToplevels()", "lastIpcObject?.class"):
+            self.assertIn(needle, ws)
+
+    def test_summit_draws_the_wall(self):
+        self.assertIn("MonitorWall {}", read("shell.qml"))
+        wall = read("popups/MonitorWall.qml")
+        self.assertIn('event.name === "monitorwall"', wall)
+        self.assertIn("Prefs.wallBulge", wall)
+        self.assertIn("wall_bulge", read("services/Prefs.qml"))
+        self.assertIn("windows.wall_bulge", (II / "modules/settings/SummitConfig.qml").read_text(encoding="utf-8"))
+
+    def test_bulge_paths_never_use_parent(self):
+        # PathSvg is not an Item: `parent` there is undefined, and the bulge never drew (in both shells).
+        for path in (SUMMIT / "popups/MonitorWall.qml", II / "modules/ii/monitorWall/MonitorWall.qml"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("parent.width, parent.height)", text, path)
+            self.assertIn("shape.width, shape.height)", text, path)
+
+    def test_right_font_ends_with_summit(self):
+        t = read("common/Theme.qml")
+        self.assertIn("rightFontChecked", t)
+        self.assertIn('Quickshell.execDetached(["rm", "-f", root.rightFontFlag])', t)
+        cfg = (II / "modules/settings/SummitConfig.qml").read_text(encoding="utf-8")
+        self.assertIn('"right-font", "off"', cfg)

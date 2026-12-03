@@ -258,7 +258,7 @@ def _option(name: str):
     data = _hyprctl_json("getoption", name)
     if not isinstance(data, dict):
         return None
-    for key in ("int", "float", "str", "custom", "data"):
+    for key in ("bool", "int", "float", "str", "vec2", "custom", "data"):
         if key in data:
             value = data[key]
             if key == "int" and name.split(":")[-1] in ("enabled", "all_tiled", "edit_preview", "auto_restore", "focus_preview", "reserve"):

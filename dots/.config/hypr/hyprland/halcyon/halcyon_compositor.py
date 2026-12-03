@@ -41,7 +41,9 @@ def has_option(name: str) -> bool:
         data = json.loads(text)
     except ValueError:
         return False
-    return isinstance(data, dict) and any(k in data for k in ("int", "float", "str", "custom", "data", "vec2"))
+    # The value comes under its type's name: "int", "float", "str", "vec2", "custom", "data", and on hyprland-plus's
+    # Lua config "bool" too. Anything besides the option's name and "set" is a value, so the option is there.
+    return isinstance(data, dict) and any(k not in ("option", "set", "error") for k in data)
 
 
 def is_plus_version(text: str | None) -> bool:
@@ -58,8 +60,11 @@ def detect() -> dict:
     and strips and tiles are unknown (None)."""
     if running():
         version = _run(["hyprctl", "version"])
-        plus = is_plus_version(version)
-        tiles = plus and has_option("plus:enabled")
+        # The version line names hyprland-plus; a build that answers for a Plus option is it too, whatever it says.
+        plus = is_plus_version(version) or has_option("plus:enabled") or has_option("superposition:size")
+        # Every hyprland-plus counts as having Plus Tiles: the option check once said "a build from before Plus Tiles"
+        # about builds that had them ("bool" was not read as a value), so it is only a hint now, never a block.
+        tiles = plus
         strips = plus and (tiles or has_option("superposition:size"))
         return {"running": True, "plus": plus, "strips": strips, "tiles": tiles, "version": first_line(version)}
     binary = shutil.which("Hyprland") or shutil.which("hyprland")
