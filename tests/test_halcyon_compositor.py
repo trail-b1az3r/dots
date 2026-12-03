@@ -9,6 +9,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +40,38 @@ class VersionTests(unittest.TestCase):
         self.assertIn("hyprctl-lite", old)
         self.assertEqual(hc.describe({"running": True, "plus": True, "tiles": True, "version": NEW_PLUS}), f"hyprland-plus ({NEW_PLUS})")
         self.assertEqual(hc.describe({"running": False, "plus": False, "version": ""}), "Hyprland was not found")
+
+
+class DetectTests(unittest.TestCase):
+    """hyprland-plus's Lua config answers getoption for an on/off option under "bool"; that was read as missing, so
+    Settings said the build was from before Plus Tiles."""
+
+    def fake_run(self, answers):
+        def run(argv, timeout=5):
+            if argv[:2] == ["hyprctl", "version"]:
+                return answers.get("version")
+            if argv[:2] == ["hyprctl", "getoption"]:
+                return answers.get(argv[2])
+            return None
+        return run
+
+    def test_bool_option_counts(self):
+        with unittest.mock.patch.object(hc, "_run", self.fake_run({"plus:enabled": '{"option": "plus:enabled", "bool": true, "set": false }'})):
+            self.assertTrue(hc.has_option("plus:enabled"))
+        with unittest.mock.patch.object(hc, "_run", self.fake_run({})):
+            self.assertFalse(hc.has_option("plus:enabled"))
+
+    def test_any_plus_build_has_tiles(self):
+        with unittest.mock.patch.object(hc, "running", return_value=True), \
+                unittest.mock.patch.object(hc, "_run", self.fake_run({"version": NEW_PLUS})):
+            info = hc.detect()
+        self.assertTrue(info["plus"] and info["tiles"])
+        self.assertNotIn("before Plus Tiles", hc.describe(info))
+
+    def test_plus_option_without_the_name(self):
+        answers = {"version": "Hyprland 0.57.2 built from branch main", "plus:enabled": '{"option": "plus:enabled", "bool": true, "set": false }'}
+        with unittest.mock.patch.object(hc, "running", return_value=True), unittest.mock.patch.object(hc, "_run", self.fake_run(answers)):
+            self.assertTrue(hc.detect()["tiles"])
 
 
 class ConfigErrorTests(unittest.TestCase):

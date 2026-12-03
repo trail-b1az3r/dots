@@ -181,6 +181,7 @@ Scope {
                     }
 
                     Shape {
+                        id: shape
                         anchors.fill: parent
                         preferredRendererType: Shape.CurveRenderer
                         // The glow round it.
@@ -189,7 +190,7 @@ Scope {
                             strokeColor: Qt.rgba(Appearance.colors.colPrimary.r, Appearance.colors.colPrimary.g, Appearance.colors.colPrimary.b, 0.18)
                             fillColor: "transparent"
                             joinStyle: ShapePath.RoundJoin
-                            PathSvg { path: root.bulgePath(perScreen.edge, perScreen.start, perScreen.length, Math.max(0, perScreen.depth), parent.width, parent.height) }
+                            PathSvg { path: root.bulgePath(perScreen.edge, perScreen.start, perScreen.length, Math.max(0, perScreen.depth), shape.width, shape.height) }
                         }
                         // The membrane: the theme's colour, brighter at its crown.
                         ShapePath {
@@ -197,14 +198,14 @@ Scope {
                             strokeColor: Appearance.colors.colPrimary
                             fillColor: Qt.rgba(Appearance.colors.colPrimary.r, Appearance.colors.colPrimary.g, Appearance.colors.colPrimary.b, 0.16 + 0.22 * perScreen.target)
                             joinStyle: ShapePath.RoundJoin
-                            PathSvg { path: root.bulgePath(perScreen.edge, perScreen.start, perScreen.length, Math.max(0, perScreen.depth), parent.width, parent.height) }
+                            PathSvg { path: root.bulgePath(perScreen.edge, perScreen.start, perScreen.length, Math.max(0, perScreen.depth), shape.width, shape.height) }
                         }
                         // When it gives: a ring of light spreading out from where it broke.
                         ShapePath {
                             strokeWidth: 3 * perScreen.ripple
                             strokeColor: Qt.rgba(Appearance.colors.colPrimary.r, Appearance.colors.colPrimary.g, Appearance.colors.colPrimary.b, perScreen.ripple)
                             fillColor: "transparent"
-                            PathSvg { path: perScreen.ripple > 0 ? root.bulgePath(perScreen.edge, perScreen.start - 80 * (1 - perScreen.ripple), perScreen.length + 160 * (1 - perScreen.ripple), root.maxDepth * 1.6 * (1 - perScreen.ripple) + 6, parent.width, parent.height) : "" }
+                            PathSvg { path: perScreen.ripple > 0 ? root.bulgePath(perScreen.edge, perScreen.start - 80 * (1 - perScreen.ripple), perScreen.length + 160 * (1 - perScreen.ripple), root.maxDepth * 1.6 * (1 - perScreen.ripple) + 6, shape.width, shape.height) : "" }
                         }
                     }
                 }

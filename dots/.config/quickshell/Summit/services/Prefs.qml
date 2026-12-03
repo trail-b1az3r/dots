@@ -35,6 +35,10 @@ Singleton {
     // The brightness button on the left (scroll it; click for the slider).
     readonly property bool brightnessButton: data.bar?.brightness ?? true
 
+    // The wall between monitors (hyprland-plus's plus:monitor_wall): the other monitor's edge bulges while a dragged
+    // window pushes against it (popups/MonitorWall.qml).
+    readonly property bool wallBulge: data.windows?.wall_bulge ?? true
+
     // Hypr mode: the glow round the screens while it is on (the card of its keys always shows).
     readonly property bool hyprModeGlow: data.hypr_mode?.glow ?? true
 

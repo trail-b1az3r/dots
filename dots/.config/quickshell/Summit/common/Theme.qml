@@ -53,8 +53,9 @@ Singleton {
     // Text: Summit Sans (assets/fonts: Google Sans Flex with rounded ends, under its own name; OFL), unless Settings
     // or the theme names another. Code (keys, codes, the clipboard): Iosevka Nerd Font when it is installed
     // (ttf-iosevka-nerd), else JetBrains Mono's, else any monospace.
-    // `halcyon fonts right-font` puts everything in RightFont until the next restart (a file in $XDG_RUNTIME_DIR,
-    // which the next boot clears; `halcyon fonts right-font off` sooner).
+    // `halcyon fonts right-font` puts everything in RightFont until Summit or the computer restarts (`halcyon fonts
+    // right-font off` sooner): a file in $XDG_RUNTIME_DIR, which a reboot clears, and which a Summit that starts
+    // finds left over and removes, so it never outlives the Summit it was switched on in.
     readonly property string font: rightFont ? rightFontName : (prefsText !== "" ? prefsText : (data.font ?? summitSansName))
     readonly property string mono: rightFont ? rightFontName : (prefsCode !== "" ? prefsCode : installedMono)
     readonly property string summitSansName: sans.status === FontLoader.Ready ? sans.name : "Summit Sans"
@@ -77,13 +78,27 @@ Singleton {
         source: root.rightFont ? "file://" + (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share"))
                                  + "/fonts/halcyon-rightfont/RightFont-Review-v7.ttf" : ""
     }
+    readonly property string rightFontFlag: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/halcyon/right-font"
+    // Until the first read is done, a flag that is there was left by an earlier Summit (or before a restart).
+    property bool rightFontChecked: false
     FileView {
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/halcyon/right-font"
+        path: root.rightFontFlag
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.rightFont = true
-        onLoadFailed: root.rightFont = false
+        onLoaded: {
+            if (!root.rightFontChecked) {
+                root.rightFontChecked = true;
+                root.rightFont = false;
+                Quickshell.execDetached(["rm", "-f", root.rightFontFlag]);
+                return;
+            }
+            root.rightFont = true;
+        }
+        onLoadFailed: {
+            root.rightFontChecked = true;
+            root.rightFont = false;
+        }
     }
 
     // The fonts and colours chosen in Settings (services/Prefs.qml has the rest of that file).

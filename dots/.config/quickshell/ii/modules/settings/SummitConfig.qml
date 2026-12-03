@@ -154,6 +154,21 @@ ContentPage {
         }
     }
 
+    ContentSection {
+        icon: "select_window"
+        title: Translation.tr("Windows")
+
+        ConfigSwitch {
+            buttonIcon: "border_outer"
+            text: Translation.tr("The wall bulges on the other monitor")
+            checked: page.get("windows.wall_bulge", true)
+            onCheckedChanged: page.set("windows.wall_bulge", checked)
+            StyledToolTip {
+                text: Translation.tr("While you drag a window against the edge another monitor shares (hyprland-plus's monitor wall), that monitor's edge bulges where it would come in, and ripples when it goes through. A window moved to another monitor gives it a small bulge too.")
+            }
+        }
+    }
+
     // Colours: Summit takes them at once; Rofi's menus with `halcyon summit-colors`, run a moment after a change.
     readonly property string tool: `${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprland/halcyon/halcyon-theme`
     Timer {
@@ -277,12 +292,20 @@ ContentPage {
                 ]
             }
         }
-        RippleButtonWithIcon {
-            materialIcon: "sentiment_very_dissatisfied"
-            mainText: Translation.tr("Everything in RightFont, until I restart")
-            onClicked: Quickshell.execDetached([`${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprland/halcyon/halcyon-theme`, "fonts", "right-font", "on"])
-            StyledToolTip {
-                text: Translation.tr("\"The most confusing font possible\" (Right of the Bell). It is hard to read, so it ends with the session: restart, or run halcyon fonts right-font off.")
+        ConfigRow {
+            uniform: true
+            RippleButtonWithIcon {
+                materialIcon: "sentiment_very_dissatisfied"
+                mainText: Translation.tr("Everything in RightFont, until I restart")
+                onClicked: Quickshell.execDetached([page.tool, "fonts", "right-font", "on"])
+                StyledToolTip {
+                    text: Translation.tr("\"The most confusing font possible\" (Right of the Bell). It is hard to read, so it lasts only until Summit or the computer restarts, or you press the button beside this (halcyon fonts right-font off).")
+                }
+            }
+            RippleButtonWithIcon {
+                materialIcon: "sentiment_satisfied"
+                mainText: Translation.tr("Readable again")
+                onClicked: Quickshell.execDetached([page.tool, "fonts", "right-font", "off"])
             }
         }
     }
