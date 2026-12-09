@@ -40,7 +40,11 @@ class LookTests(unittest.TestCase):
         self.looks = looks()
 
     def test_every_shipped_theme_has_a_look_of_its_own(self):
-        themed = {theme: look["id"] for theme, look in self.looks.items() if theme}
+        # A stock theme (Default) is illogical-impulse as it comes, so it keeps the plain look on purpose.
+        stock = {p.stem for p in THEMES.glob("*.json") if json.loads(p.read_text(encoding="utf-8")).get("stock")}
+        self.assertEqual(stock, {"default"})
+        self.assertEqual(self.looks["default"]["id"], "default")
+        themed = {theme: look["id"] for theme, look in self.looks.items() if theme and theme not in stock}
         self.assertNotIn("default", themed.values(), themed)
         self.assertEqual(self.looks[""]["id"], "default")
         # no two looks are the same apart from their name

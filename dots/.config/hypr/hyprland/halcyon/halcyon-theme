@@ -263,9 +263,12 @@ def validate(theme_id, theme):
     if problems:
         return problems
     known_top = {"name", "description", "wallpaper", "seed", "scheme", "shell", "terminal",
-                 "hyprland", "effects", "shell_config", "banner", "wallpaper_invert_of", "mode", "desktop_shell"}
+                 "hyprland", "effects", "shell_config", "banner", "wallpaper_invert_of", "mode", "desktop_shell",
+                 "stock"}
     for key in set(theme) - known_top:
         problems.append(f"'{key}' is not a known key")
+    if "stock" in theme and not isinstance(theme["stock"], bool):
+        problems.append("stock must be true or false")
     if theme.get("mode", "dark") not in ("dark", "light"):
         problems.append("mode must be dark or light")
     if theme.get("desktop_shell", "ii") not in DESKTOP_SHELLS:
@@ -1327,6 +1330,10 @@ def render_niri(theme_id, theme, effects):
 
 def write_window_style(theme_id, theme):
     """(Re)write theme.lua and the shader for the active effects level."""
+    if theme.get("stock"):
+        # Default: upstream's own window style, so there is no theme.lua and no shader.
+        remove(THEME_LUA, SCREEN_SHADER)
+        return "off", False
     effects = effects_for(theme)
     glass = glass_settings()
     shader_text = render_shader(theme, bool(read_state(FLIP_FILE)), glass)
@@ -1935,6 +1942,8 @@ def cmd_apply(args):
         raise ThemeError("usage: halcyon-theme apply NAME")
     theme_id = RENAMED.get(args[0], args[0])
     theme = load(theme_id)
+    if theme.get("stock"):
+        return apply_stock(theme_id, theme)
     if not SWITCHWALL.is_file():
         raise ThemeError(f"{SWITCHWALL} not found. Is illogical-impulse installed?")
 
@@ -1991,6 +2000,34 @@ def cmd_apply(args):
     update_browsers()
     notify(f"{theme['name']} theme", body)
     print(f"applied {theme_id} (effects: {effects}{', native glass' if native else ''})")
+    return 0
+
+
+def apply_stock(theme_id, theme):
+    """A stock theme (Default): illogical-impulse as it comes. Everything a theme changed is undone, the colours
+    follow your wallpaper again (Material You), Hyprland is left on upstream's own window style (no theme.lua), the
+    Halcyon shell runs, and the theme's few shell settings are upstream's. Your wallpaper stays; the theme's
+    "wallpaper" and palette are only what the theme picker shows."""
+    previous = active()
+    leave_theme()
+    write_atomic(APPLY_LOG, f"halcyon-theme apply {theme_id}\n")
+    if previous != theme_id:
+        run_switch_rules("from", previous)
+        theme_icons("")
+    if SWITCHWALL.is_file():
+        run([str(SWITCHWALL), "--mode", theme.get("mode", "dark"), "--noswitch", "--type", theme["scheme"],
+             "--color", "clear"])
+    apply_shell_config(theme)
+    if previous != theme_id:
+        run_switch_rules("to", theme_id)
+    write_atomic(ACTIVE_FILE, theme_id + "\n")
+    set_shell_value("halcyon.theme", theme_id)
+    set_shell_value("halcyon.glassTheme", False)
+    reload_hyprland()
+    set_desktop_shell(theme.get("desktop_shell", "ii"), theme, None)
+    update_browsers()
+    notify(f"{theme['name']} theme", theme["description"])
+    print(f"applied {theme_id} (stock)")
     return 0
 
 

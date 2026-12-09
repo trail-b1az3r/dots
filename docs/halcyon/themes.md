@@ -6,7 +6,8 @@ style, animations, wallpaper and, for some, shell layout and effects:
 
 | Theme | Id | Look |
 |---|---|---|
-| **HyperNeo** | `hyperneo` | macOS-style, in ember and neon on near-black. A menu bar and a dock, squircle windows with deep soft shadows, springy animations, rounded screen corners. |
+| **Default** | `default` | illogical-impulse as it comes: Material You colours from your own wallpaper (which stays), upstream's window style and animations, the shell without Halcyon's theme dressing or transparency. Unlike `halcyon theme off`, it is a theme you can pick, schedule and switch back to. |
+| **HyperNeo** | `hyperneo` | macOS-style, in ember on near-black. A menu bar and a dock, squircle windows with soft shadows, springy animations, rounded screen corners. Flat smoked panels and one accent: no neon edges or glows, and the windows' 1 px border is the only outline on screen. |
 | **Star Rail** | `hsr` | Astral gold and lavender on deep-space navy, over a golden rail curving through a nebula. Can show the current banner character. |
 | **Shattered Glass** | `shattered-glass` | Liquid glass: a glass lens follows the pointer, clicks crack the screen, windows turn to frosted glass. Ice blue and prism violet, sharp corners. |
 | **Fractured Glass** | `fractured-glass` | Refraction only, like Apple's Liquid Glass: a squircle glass lens follows the pointer and bends what's behind its rim. No ripples or cracks. Soft blue, lavender and pink over calm fragments of thick glass. |

@@ -355,6 +355,40 @@ echo "$*" >> '{reload_log}'
         self.run_update("check")
         self.assertEqual(self.titles().count("hyprland-plus update available"), 1)
 
+    # --- Quickshell and Qt ---------------------------------------------------------------------------------------
+
+    def fake_quickshell(self, compatible):
+        """quickshell's compat check, pacman (Qt 6.12.1, our quickshell package installed) and makepkg, logged."""
+        self.qs_log = self.tmp / "qs.log"
+        (self.bin / "quickshell").write_text(f"#!/bin/sh\n[ \"$1\" = --private-check-compat ] && exit {0 if compatible else 1}\nexit 0\n")
+        (self.bin / "pacman").write_text("#!/bin/sh\ncase \"$2\" in qt6-base) echo 'qt6-base 6.12.1-1';; "
+                                         "illogical-impulse-quickshell-git) echo 'illogical-impulse-quickshell-git 0.1.0.r1-11';; "
+                                         "*) exit 1;; esac\n")
+        (self.bin / "makepkg").write_text(f"#!/bin/sh\necho \"makepkg $* in $(pwd)\" >> {self.qs_log}\n"
+                                          f"ls >> {self.qs_log}\n")
+        for name in ("quickshell", "pacman", "makepkg"):
+            (self.bin / name).chmod(0o755)
+
+    def test_a_quickshell_built_for_another_qt_is_rebuilt(self):
+        self.fake_quickshell(compatible=False)
+        repo = self.clone()
+        (repo / "sdata/dist-arch/illogical-impulse-quickshell-git").mkdir(parents=True)
+        (repo / "sdata/dist-arch/illogical-impulse-quickshell-git/PKGBUILD").write_text("pkgname=x\n")
+        done = self.run_update("apply", "halcyon")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("rebuilding it for Qt 6.12.1-1", done.stdout)
+        log = self.qs_log.read_text()
+        self.assertIn("makepkg -Afsi --noconfirm", log)
+        self.assertIn("PKGBUILD", log)   # built from a copy of the repository's PKGBUILD
+
+    def test_a_quickshell_that_matches_qt_is_left_alone(self):
+        self.fake_quickshell(compatible=True)
+        self.clone()
+        done = self.run_update("apply", "halcyon")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse(self.qs_log.exists())
+        self.assertNotIn("Quickshell:", done.stdout)
+
     def test_status_names_hyprland_plus(self):
         self.clone()
         self.plus_waiting()

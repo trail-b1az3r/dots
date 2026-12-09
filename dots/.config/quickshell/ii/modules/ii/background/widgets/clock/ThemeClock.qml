@@ -12,9 +12,9 @@ import "../revolver/RevolverStyles.js" as Styles
  *   ink    Manga Ink's page: paper in a brush ensō with screentone, brush-stroke hands, bold numerals, a blush-pink
  *          heart in the middle, the date in a speech bubble, and a pink second hand with a heart on its tip
  *          (ink-dark, Manga Ink Dark: the same page in negative, paper-white ink on black)
- *   neo    HyperNeo, a macOS-style widget in ember and neon: a smoked-glass squircle, a neon ring that fills with
- *          the seconds (ember into rose into violet), crisp hour ticks, white rounded hands with an ember second
- *          hand, the day above the centre and the time in light digits below it
+ *   neo    HyperNeo, a macOS-style widget: a flat smoked squircle, a thin ring that fills with the seconds in the
+ *          one accent, crisp hour ticks, white rounded hands with an ember second hand, the day above the centre and
+ *          the time in light digits below it
  *   silence  a black face with a fine red rim that catches light at three and nine, faint dots for the hours,
  *          needle hands, a red hairline for the seconds, an eye with a red iris in the middle, the date below it
  *   sao    Sword Art Online's menu as a dial, on the wallpaper with no face behind it: twelve menu tiles round it, the hour's tile lit orange
@@ -391,15 +391,10 @@ Item {
                     fillColor: face.withAlpha("#000000", 0.35)
                     PathSvg { path: Styles.squircle(face.c, face.c + 5, 112, 5) }
                 }
-                // The tile: smoked glass, lit from above.
+                // The tile: one flat smoked colour, no edge.
                 ShapePath {
-                    strokeWidth: 1
-                    strokeColor: face.withAlpha("#ffffff", 0.1)
-                    fillGradient: LinearGradient {
-                        x1: 0; y1: 0; x2: 0; y2: 230
-                        GradientStop { position: 0.0; color: "#2a1c1e" }
-                        GradientStop { position: 1.0; color: "#0c0809" }
-                    }
+                    strokeWidth: -1
+                    fillColor: "#171112"
                     PathSvg { path: Styles.squircle(face.c, face.c, 112, 5) }
                 }
                 // The track of the ring, faint all the way round.
@@ -407,30 +402,13 @@ Item {
                     strokeWidth: -1
                     fillRule: ShapePath.OddEvenFill
                     fillColor: face.withAlpha("#ffffff", 0.06)
-                    PathSvg { path: Styles.annulus(face.c, face.c, 94, 99) }
+                    PathSvg { path: Styles.annulus(face.c, face.c, 95, 98) }
                 }
-                // The seconds (or the minutes) filling it: a glow, then the ring itself.
+                // The seconds (or the minutes) filling it, in the one accent.
                 ShapePath {
                     strokeWidth: -1
-                    fillGradient: ConicalGradient {
-                        centerX: face.c; centerY: face.c
-                        angle: 90
-                        GradientStop { position: 0.0; color: face.withAlpha(face.colAccent, 0.25) }
-                        GradientStop { position: 0.5; color: face.withAlpha(face.colAccent2, 0.25) }
-                        GradientStop { position: 1.0; color: face.withAlpha(face.colAccent3, 0.25) }
-                    }
-                    PathSvg { path: Styles.band(face.c, face.c, 91, 102, -90, -90 + face.sweep * 360) }
-                }
-                ShapePath {
-                    strokeWidth: -1
-                    fillGradient: ConicalGradient {
-                        centerX: face.c; centerY: face.c
-                        angle: 90
-                        GradientStop { position: 0.0; color: face.colAccent }
-                        GradientStop { position: 0.5; color: face.colAccent2 }
-                        GradientStop { position: 1.0; color: face.colAccent3 }
-                    }
-                    PathSvg { path: Styles.band(face.c, face.c, 94, 99, -90, -90 + face.sweep * 360) }
+                    fillColor: face.colAccent
+                    PathSvg { path: Styles.band(face.c, face.c, 95, 98, -90, -90 + face.sweep * 360) }
                 }
                 // Hour ticks: long and bright at twelve, three, six and nine.
                 ShapePath {
