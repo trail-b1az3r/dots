@@ -204,8 +204,12 @@ class ThemeTests(unittest.TestCase):
 
     def test_summit_keys_and_blur(self):
         lua = "\n".join(theme.summit_lua())
-        self.assertIn('hl.bind("SUPER + Space", hl.dsp.exec_cmd("$HOME/.config/hypr/hyprland/halcyon/summit/'
-                      'rofi-menu apps")', lua)
+        # Summit's own menus first (its IPC); Rofi only when Summit is not running.
+        self.assertIn('hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -c Summit ipc call summit launcher || '
+                      '$HOME/.config/hypr/hyprland/halcyon/summit/rofi-menu apps")', lua)
+        for ipc, rofi in (("windows", "windows"), ("clipboard", "clipboard"), ("power", "power")):
+            self.assertIn(f"qs -c Summit ipc call summit {ipc} || $HOME/.config/hypr/hyprland/halcyon/summit/rofi-menu {rofi}", lua)
+        self.assertIn('namespace = "summit-menu"', lua)
         self.assertIn('pcall(hl.unbind, "ALT + TAB")', lua)
         self.assertIn('namespace = "summit-top"', lua)
         self.assertIn("rofi-menu clipboard", theme.shell_lua("Summit"))
@@ -214,8 +218,8 @@ class ThemeTests(unittest.TestCase):
         lua = "\n".join(theme.summit_lua())
         # Super alone opens the apps on release (upstream's press bind opened fuzzel and ate Super+W and the rest).
         self.assertIn('pcall(hl.unbind, "SUPER + SUPER_L")', lua)
-        self.assertIn('hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd("$HOME/.config/hypr/hyprland/halcyon/summit/'
-                      'rofi-menu apps"), { release = true })', lua)
+        self.assertIn('hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd("qs -c Summit ipc call summit launcher || '
+                      '$HOME/.config/hypr/hyprland/halcyon/summit/rofi-menu apps"), { release = true })', lua)
         self.assertIn('hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("qs -c Summit ipc call summit themes")', lua)
         self.assertIn('hl.bind("CTRL + SUPER + SHIFT + T", hl.dsp.exec_cmd("qs -c Summit ipc call summit themes")', lua)
         self.assertIn("rofi-menu keys", lua)
@@ -277,8 +281,10 @@ class ShellTests(unittest.TestCase):
 
     def test_summit_power_menu_and_lock(self):
         desk = (HALCYON / "desktop-shell").read_text()
-        self.assertIn('[ "$shell" = Summit ] && exec "$(dirname -- "$0")/summit/rofi-menu" power', desk)
-        self.assertIn('= Summit ]; then\n    pidof hyprlock >/dev/null || exec hyprlock', (HALCYON / "lock").read_text())
+        self.assertIn('qs -c Summit ipc call summit power >/dev/null 2>&1 && exit 0\n            exec "$(dirname -- "$0")/summit/rofi-menu" power', desk)
+        lock = (HALCYON / "lock").read_text()
+        # Summit's own lock screen, and the plain hyprlock when that does not start: the screen always locks.
+        self.assertIn('hyprlock -c "$here/summit/hyprlock.conf" && exit 0\n    pidof hyprlock >/dev/null || exec hyprlock', lock)
         self.assertIn("--what=handle-power-key", (SUMMIT / "shell.qml").read_text())
 
     def test_rofi_menu(self):
@@ -290,7 +296,7 @@ class ShellTests(unittest.TestCase):
             (bin_ / "rofi").write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$LOG"\n')
             (bin_ / "pkill").write_text("#!/bin/sh\nexit 1\n")
             # Summit Symbols is installed, so the prompt is its icon (without it, the word: SummitMenusAndModeTests).
-            (bin_ / "fc-list").write_text("#!/bin/sh\necho 'Summit Symbols v4'\n")
+            (bin_ / "fc-list").write_text("#!/bin/sh\necho 'Summit Symbols v5'\n")
             for f in bin_.iterdir():
                 f.chmod(0o755)
             log = bin_ / "log"
@@ -376,11 +382,11 @@ class SummitFixesTests(unittest.TestCase):
         self.assertEqual((SUMMIT / "bar/TopBar.qml").read_text().count("topMargin: Theme.gap + "), 3)
 
     def test_icons_come_with_summit(self):
-        font = SUMMIT / "assets/fonts/SummitSymbols-v4.ttf"
+        font = SUMMIT / "assets/fonts/SummitSymbols-v5.ttf"
         self.assertTrue(100_000 < font.stat().st_size < 400_000)
         theme = (SUMMIT / "common/Theme.qml").read_text()
-        self.assertIn('source: Qt.resolvedUrl("../assets/fonts/SummitSymbols-v4.ttf")', theme)
-        self.assertIn('font: "Summit Symbols v4 15";', (HALCYON / "summit/summit.rasi").read_text())
+        self.assertIn('source: Qt.resolvedUrl("../assets/fonts/SummitSymbols-v5.ttf")', theme)
+        self.assertIn('font: "Summit Symbols v5 15";', (HALCYON / "summit/summit.rasi").read_text())
         self.assertIn("fc-cache -f", (HALCYON / "summit/rofi-menu").read_text())
 
     def test_rofi_does_not_follow_the_pointer(self):
@@ -463,7 +469,7 @@ class SummitMenusAndModeTests(unittest.TestCase):
          "submap": "hypr"},
     ]
 
-    def run_menu(self, mode, rofi_out="0", rofi_code=0, fonts="Summit Symbols v4"):
+    def run_menu(self, mode, rofi_out="0", rofi_code=0, fonts="Summit Symbols v5"):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp)
             log = bin_dir / "log"
@@ -541,10 +547,10 @@ class SummitMenusAndModeTests(unittest.TestCase):
         self.assertIn("-p partly_cloudy_day", args)
 
     def test_the_font_is_installed_for_everyone(self):
-        packaged = (ROOT / "sdata/dist-arch/illogical-impulse-summit/SummitSymbols-v4.ttf").read_bytes()
-        self.assertEqual(packaged, (SUMMIT / "assets/fonts/SummitSymbols-v4.ttf").read_bytes())
+        packaged = (ROOT / "sdata/dist-arch/illogical-impulse-summit/SummitSymbols-v5.ttf").read_bytes()
+        self.assertEqual(packaged, (SUMMIT / "assets/fonts/SummitSymbols-v5.ttf").read_bytes())
         pkgbuild = (ROOT / "sdata/dist-arch/illogical-impulse-summit/PKGBUILD").read_text()
-        self.assertIn('"$pkgdir/usr/share/fonts/halcyon/SummitSymbols-v4.ttf"', pkgbuild)
+        self.assertIn('"$pkgdir/usr/share/fonts/halcyon/SummitSymbols-v5.ttf"', pkgbuild)
 
     def test_hypr_mode_shows_in_summit(self):
         self.assertIn("HyprMode {}", (SUMMIT / "shell.qml").read_text())
@@ -559,3 +565,76 @@ class SummitMenusAndModeTests(unittest.TestCase):
         lua = "\n".join(theme.summit_lua())
         self.assertIn('hl.bind("SUPER + SHIFT + Slash"', lua)
         self.assertIn('namespace = "summit-hyprmode"', lua)
+
+
+class SummitOwnMenusTests(unittest.TestCase):
+    """Summit's apps, documents, windows, clipboard, power and forecast menus are its own (they were Rofi)."""
+
+    def setUp(self):
+        self.menus = (SUMMIT / "popups/Menus.qml").read_text()
+
+    def test_every_menu_is_there(self):
+        for mode in ("apps", "docs", "windows", "clipboard", "power", "forecast"):
+            self.assertIn(f'"{mode}"', self.menus)
+        self.assertIn("Menus {}", (SUMMIT / "shell.qml").read_text())
+        self.assertIn('WlrLayershell.namespace: "summit-menu"', self.menus)
+        actions = (SUMMIT / "services/Actions.qml").read_text()
+        self.assertNotIn("rofi-menu", actions.split("*/", 1)[1])   # nothing in Summit runs Rofi now
+        self.assertIn("signal menuRequested(string which)", actions)
+        shell = (SUMMIT / "shell.qml").read_text()
+        for ipc in ("launcher", "documents", "windows", "clipboard", "power", "forecast"):
+            self.assertIn(f"function {ipc}(): void", shell)
+
+    def test_what_they_do(self):
+        self.assertIn("DesktopEntries.applications.values", self.menus)
+        self.assertIn(".execute()", self.menus)
+        self.assertIn('docs search --json -n 30', self.menus)
+        self.assertIn('hl.dsp.focus({ window = "address:${address}" })', self.menus)
+        self.assertIn("follow = false", self.menus)
+        self.assertIn("cliphist decode | wl-copy", self.menus)
+        self.assertIn("cliphist delete", self.menus)
+        self.assertIn('[halcyon + "/lock"]', self.menus)
+        self.assertIn('["systemctl", "poweroff"]', self.menus)
+
+    def test_its_icons_are_in_the_font(self):
+        import re
+        from fontTools.ttLib import TTFont
+        glyphs = set(TTFont(SUMMIT / "assets/fonts/SummitSymbols-v5.ttf").getGlyphOrder())
+        names = set(re.findall(r'(?:name|icon|i): "([a-z_0-9]+)"', self.menus))
+        names |= set(re.findall(r'"(description|image|content_paste|select_window|partly_cloudy_day)"', self.menus))
+        self.assertTrue({"description", "image", "lock", "logout", "bedtime", "restart_alt"} <= names)
+        self.assertEqual(names - glyphs, set())
+
+
+class SummitLockTests(unittest.TestCase):
+    """Summit's lock screen: hyprlock in Summit's look, in the theme's colours, over Summit's wallpaper."""
+
+    def test_the_lock_is_calm(self):
+        conf = (HALCYON / "summit/hyprlock.conf").read_text()
+        self.assertIn("source = ~/.local/state/halcyon/summit-lock-colors.conf", conf)
+        self.assertIn("source = ~/.cache/halcyon/summit-lock.conf", conf)
+        self.assertIn("outline_thickness = 0", conf)          # the pill has no outline
+        self.assertNotIn("image {", conf)                       # no avatar
+        self.assertNotIn("border_size", conf)                   # nothing outlined
+        self.assertIn("path = $summit_wallpaper", conf)
+        self.assertIn("summit/lock-status", conf)
+        self.assertTrue(os.access(HALCYON / "summit/lock-status", os.X_OK))
+
+    def test_its_colours_follow_the_theme(self):
+        text = theme.summit_lock(theme.summit_colours({"shell": {"on_surface": "#ABCDEF", "primary": "#123456"}}), own={})
+        self.assertIn("$summit_text = rgba(ABCDEFFF)", text)
+        self.assertIn("$summit_accent = rgba(123456FF)", text)
+        own = theme.summit_lock(theme.summit_colours({}), own={"accent": "#5ED3C3"})
+        self.assertIn("$summit_accent = rgba(5ED3C3FF)", own)
+        source = (HALCYON / "halcyon-theme").read_text()
+        self.assertEqual(source.count("    write_summit_colours(colours)\n"), 2)   # on a theme, and after Settings
+
+    def test_the_lock_status_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "halcyon"
+            cache.mkdir()
+            (cache / "weather.json").write_text('{"current": {"temperature": 6.6, "weather_code": 3}}')
+            out = subprocess.run(["sh", str(HALCYON / "summit/lock-status")], capture_output=True, text=True,
+                                 env={**os.environ, "XDG_CACHE_HOME": tmp}, check=True).stdout
+            self.assertTrue(out.startswith("7° Overcast"), out)
+

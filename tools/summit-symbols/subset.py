@@ -14,7 +14,7 @@ src, out = sys.argv[1], sys.argv[2]
 #    icons came out as other icons.
 # Summit loads assets/fonts/SummitSymbols-vN.ttf (common/Theme.qml); halcyon/summit/summit.rasi and rofi-menu name the
 # family, and the package installs the file. Raise N in all of them together (tests/test_summit_side.py checks).
-FAMILY = "Summit Symbols v4"
+FAMILY = "Summit Symbols v5"
 NAMES = """apps bedtime chevron_left chevron_right clear_day cloud foggy landscape partly_cloudy_day
 partly_cloudy_night power_settings_new rainy search thunderstorm weather_snowy wifi wifi_2_bar wifi_1_bar lan wifi_off
 volume_off volume_up volume_down volume_mute battery_charging_full battery_full battery_5_bar battery_3_bar
@@ -24,7 +24,8 @@ water_drop air near_me umbrella device_thermostat
 arrow_back battery_saver bluetooth bluetooth_connected bluetooth_disabled brightness_low calendar_month check_circle
 checklist clear_all coffee colorize delete do_not_disturb_on expand_less expand_more headphones mic mic_off mouse
 mobile nightlight notifications_off notifications_unread pause play_arrow priority_high radio_button_checked
-radio_button_unchecked replay screenshot_region speaker sports_esports timer tune wb_twilight""".split()
+radio_button_unchecked replay screenshot_region speaker sports_esports timer tune wb_twilight
+description image""".split()
 f = TTFont(src)
 cmap = f.getBestCmap()
 by_name = {}

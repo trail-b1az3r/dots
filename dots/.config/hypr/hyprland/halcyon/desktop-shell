@@ -4,7 +4,7 @@
 #   MacShell  ...the Liquid Glass theme's: a macOS Tahoe style menu bar, Dock and Liquid Glass (halcyon-macshell.service,
 #             github.com/0-ss/MacShell, MIT), with MacLock as its lock screen.
 #   Summit    ...the HyperNeo v2 theme's: a clean top bar and dock (halcyon-summit.service, ~/.config/quickshell/Summit),
-#             with Rofi menus for apps, windows, the clipboard and power (halcyon/summit/rofi-menu).
+#             with its own menus for apps, windows, the clipboard and power (Rofi only while it is not running).
 #   Glass     the Halcyon shell over liquid glass (halcyon-quickshell.service; hyprland-plus's liquid blur)
 #   Noctalia  Noctalia Shell v5 (halcyon-noctalia.service, the noctalia package, github.com/noctalia-dev/noctalia)
 # halcyon-theme writes the shell to run to ~/.local/state/halcyon/desktop-shell (absent: ii): the one you picked with
@@ -17,7 +17,7 @@
 #   desktop-shell ipc ...    qs ipc call ... on whichever is running
 #   desktop-shell shows-hypr-mode   true when the running shell shows hypr mode itself (the Halcyon shell and Summit
 #                            do); otherwise Hyprland says it with a notification
-#   desktop-shell power-menu the power menu: the Halcyon shell's, Summit's (Rofi), or (under MacShell, which has
+#   desktop-shell power-menu the power menu: the Halcyon shell's, Summit's (its own; Rofi while it is not running), or (under MacShell, which has
 #                            none) the distribution's (<ID>-power-menu, from /etc/os-release), else wlogout
 set -u
 
@@ -55,7 +55,10 @@ case "${1:-}" in
     power-menu)
         case "$shell" in ii|Glass) exec qs -c ii ipc call session toggle ;; esac
         [ "$shell" = Noctalia ] && exec noctalia msg panel-toggle session
-        [ "$shell" = Summit ] && exec "$(dirname -- "$0")/summit/rofi-menu" power
+        if [ "$shell" = Summit ]; then
+            qs -c Summit ipc call summit power >/dev/null 2>&1 && exit 0
+            exec "$(dirname -- "$0")/summit/rofi-menu" power
+        fi
         id="$(sed -n 's/^ID=//p' "${OS_RELEASE:-/etc/os-release}" 2>/dev/null | tr -d "\"'" | head -n1)"
         for menu in ${id:+"$id-power-menu"} wlogout; do
             command -v "$menu" >/dev/null 2>&1 || continue

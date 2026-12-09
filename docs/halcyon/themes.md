@@ -12,7 +12,7 @@ style, animations, wallpaper and, for some, shell layout and effects:
 | **Shattered Glass** | `shattered-glass` | Liquid glass: a glass lens follows the pointer, clicks crack the screen, windows turn to frosted glass. Ice blue and prism violet, sharp corners. |
 | **Fractured Glass** | `fractured-glass` | Refraction only, like Apple's Liquid Glass: a squircle glass lens follows the pointer and bends what's behind its rim. No ripples or cracks. Soft blue, lavender and pink over calm fragments of thick glass. |
 | **Liquid Glass** | `liquid-glass` | A different desktop shell: [MacShell](https://github.com/0-ss/MacShell) (by 0-ss, MIT, bundled) runs in place of the Halcyon shell, with a macOS Tahoe style menu bar, Dock, Control Center, Spotlight, notifications and desktop widgets in real-time Liquid Glass that refracts the wallpaper, and MacLock as the lock screen. Super+Space Spotlight, Super+V clipboard, Alt+Tab switcher, Super+Alt+I its Settings, Ctrl+Alt+W wallpapers, Super+Shift+T its theme picker, to go back. Over an original wallpaper of light ribbons. |
-| **HyperNeo v2** | `hyperneo-v2` | Clean and quiet: Summit, a shell of its own, runs in place of the Halcyon shell. One slim top bar in three floating pills (the menu and workspaces, the clock and the weather, the tray and status), a dock at the bottom, and Rofi menus for apps, windows, the clipboard and power. The weather is where you are, found from nearby Wi-Fi. Over the Tetons at noon (Carol M. Highsmith, public domain). |
+| **HyperNeo v2** | `hyperneo-v2` | Clean and quiet: Summit, a shell of its own, runs in place of the Halcyon shell. One slim top bar in three floating pills (the menu and workspaces, the clock and the weather, the tray and status), a dock at the bottom, and its own menus for apps, documents, windows, the clipboard and power. The weather is where you are, found from nearby Wi-Fi. Over the Tetons at noon (Carol M. Highsmith, public domain). |
 | **Neumorph** | `neumorph` | Soft clay, light: the bar floats as islands, and the dock, the bar's pills, the clock and the cards are pressed out of one pale page in its own colour, lit from the top left (a light shadow towards the light, a dark one away from it). Slate text in Open Runde, one blue for what is on, its own icon pack, over an original wallpaper of soft shapes raised from and sunk into the same surface. |
 | **Red Sun** | `red-sun` | A road at sunset under a red ring. Rose and ember accents over deep dusk violet, rounded windows with warm shadows. The ring is the revolver: spin it and the screen breaks, an eye opens in the sun and finds the car, and the tape rewinds. Wallpaper: *Eclipse* by Alena Aenami (2017), from [wallhaven](https://wallhaven.vip/w/yjl8mk); [buy it here](https://www.artstation.com/marketplace/p/oAol/wallpaper-pack-02). |
 | **After ICEY** | `after-icey` | Silver hair, cyan light and ink-dark navy, over the animated *After ICEY* wallpaper (fan art, by way of [MotionBGs](https://motionbgs.com/after-icey)). `halcyon wallpapers get after-icey` fetches it. |
@@ -312,7 +312,7 @@ them. `halcyon shell auto` lets the themes choose again.
 | --- | --- |
 | `halcyon` | The Halcyon shell (illogical-impulse) |
 | `glass` | **Halcyon Glass**: the Halcyon shell with see-through panels over liquid glass. hyprland-plus 0.57.2.p4's `liquid` blur, after [MyGlass](https://github.com/Sidharth7082/myglass) (BSD-3-Clause), bends the wallpaper at each panel's rim, dims what is bright behind it and lights the top edge. With an older Hyprland the panels keep plain frosted glass. |
-| `summit` | Summit: a clean top bar and dock with Rofi menus |
+| `summit` | Summit: a clean top bar and dock with its own menus |
 | `macshell` | MacShell: a macOS Tahoe style menu bar and Dock |
 | `noctalia` | [Noctalia Shell](https://github.com/noctalia-dev/noctalia) v5 (MIT), once `sudo pacman -S noctalia` has installed it: its bar, launcher (Super), control center (Super+N), clipboard (Super+V), power menu (Super+Escape), settings (Super+Comma) and lock screen. It runs as `halcyon-noctalia.service`. |
 
@@ -349,10 +349,14 @@ other two shells' units.
   fullscreen window). Whether one is important is decided on the computer by a tiny model (below).
 - **Dock** at the bottom: your pinned apps, then the open windows, a dot under each running one. A click focuses or
   starts it; pinned apps are `pinned` in `~/.local/state/halcyon/summit.json` (the theme keeps them).
-- **Menus** are Rofi, in Summit's own config (`halcyon/summit/summit.rasi`, passed with `-config`, so your
-  `~/.config/rofi` is not touched) and the theme's colours (`~/.local/state/halcyon/summit-colors.rasi`):
-  Super+Space apps, Alt+Tab windows, Super+V the clipboard (cliphist), Super+Escape and the power button the power
-  menu, Super+/ the keys and Super+Shift+/ the hypr keys (Hyper chords and hypr mode's keys; Alt+H switches
+- **Menus** are Summit's own (`popups/Menus.qml`): one pane of frosted glass in the middle of the screen, searched as
+  you type, arrows or the wheel to choose, Enter or a click to pick, Esc to clear and close. Super+Space (or Super on
+  its own, or the mountain) the apps, with Documents as a second tab (Tab); Alt+Tab windows; Super+V the clipboard
+  (cliphist: Enter copies one again, Shift+Delete forgets it); Super+Escape and the power button the power menu
+  (Lock, Log out, Sleep, Restart, Shut down); the bar's weather the week's forecast. `qs -c Summit ipc call summit
+  launcher|documents|windows|clipboard|power|forecast` opens them. While Summit is not running the same keys open
+  them in Rofi instead (`halcyon/summit/rofi-menu`, with Summit's look and the theme's colours, in its own config so
+  your `~/.config/rofi` is not touched). Super+/ the keys and Super+Shift+/ the hypr keys (Hyper chords and hypr mode's keys; Alt+H switches
   between the two). The keys are Summit's own cheat sheet: a large pane with every key in cards by what it is for,
   each chord as keycaps with Summit's icons for Super (its mountain), Ctrl, Shift, Alt, Fn (the media and
   brightness keys) and Hyper; type to find one, Enter or a click runs it. Without Summit running they open in Rofi. `halcyon/summit/rofi-menu apps|windows|clipboard|power|forecast|keys|hyprkeys|docs` opens them
@@ -386,10 +390,16 @@ other two shells' units.
   click). Wayscriber's pencil shows and hides the drawing overlay, as Super+Shift+D does.
 - **Icons** in the bar and the menus come from Summit Symbols, which Summit's package installs for every user. If
   fontconfig cannot find it, the menus say what they are in words rather than showing an icon's name.
-- **Documents** is a tab in the app launcher (Super, then Tab), and `rofi-menu docs` on its own: type words and press
+- **Documents** is a tab in the app launcher (Super, then Tab): type words and press
   Enter to find your documents by what they say, through Frontline's local document index (`frontline docs`);
   Enter on one opens it.
-- **Locking** uses hyprlock.
+- **Locking** is Summit's own lock screen (`halcyon/summit/hyprlock.conf`, which `halcyon/lock` runs while Summit is
+  the shell): your wallpaper, lightly blurred; the time large and light at the bottom left, the date above it and the
+  weather and battery under it; your name and a frosted pill for the password at the bottom right, on the clock's
+  line. No card, avatar or outlines: the pill brightens while it checks, turns red on a wrong password and amber with
+  Caps Lock, and the keyboard layout shows at the top right only when it is not your first one. In the theme's
+  colours and yours (`~/.local/state/halcyon/summit-lock-colors.conf`). It is hyprlock, a process of its own, so
+  nothing that happens to the shell can unlock the screen; if it cannot start, the plain hyprlock locks instead.
 
 ### The importance model
 
@@ -423,7 +433,7 @@ now). Where you are comes from the Wi-Fi around you, with no GPS and no account:
 default) fetches it only while Summit is the shell. The forecast is in `~/.cache/halcyon/weather.json`.
 
 The forecast window is `halcyon-forecast`, a small [Iced](https://iced.rs) app (`tools/halcyon-forecast`), built by
-the `illogical-impulse-summit` package. Without it the bar's weather opens the same forecast as a Rofi list.
+the `illogical-impulse-summit` package. Without it the bar's weather opens the same forecast in Summit's own menu.
 
 Summit's packages are in `illogical-impulse-summit` (`rofi`, `cliphist`, `wl-clipboard`, `hyprlock`, `inter-font`,
 `ttf-material-symbols-variable-git`, `ttf-iosevka-nerd`, `brightnessctl`, `hyprsunset`, `hyprpicker`, `hyprshot`,

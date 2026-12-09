@@ -601,21 +601,24 @@ def noctalia_lua():
     return out
 
 
-# Summit (~/.config/quickshell/Summit): a clean top bar and dock, with Rofi menus (halcyon/summit/rofi-menu) for the
-# apps, windows, clipboard and power. halcyon-theme gives it the theme's colours and wallpaper (SUMMIT_FILE), and Rofi
-# the same colours (SUMMIT_ROFI, which rofi-menu passes on).
+# Summit (~/.config/quickshell/Summit): a clean top bar and dock, with its own menus for the apps, windows, clipboard
+# and power (popups/Menus.qml, through its IPC). Rofi (halcyon/summit/rofi-menu) is only what the keys fall back to
+# while Summit is not running. halcyon-theme gives Summit the theme's colours and wallpaper (SUMMIT_FILE), and Rofi the
+# same colours (SUMMIT_ROFI, which rofi-menu passes on).
 SUMMIT_FILE = HALCYON_STATE / "summit.json"
 SUMMIT_ROFI = HALCYON_STATE / "summit-colors.rasi"
+# The lock screen's colours (halcyon/summit/hyprlock.conf sources them): the same, as hyprlock variables.
+SUMMIT_LOCK = HALCYON_STATE / "summit-lock-colors.conf"
 SUMMIT_MENU = "$HOME/.config/hypr/hyprland/halcyon/summit/rofi-menu "
 SUMMIT_QS = "qs -c Summit ipc call summit "
 # Summit's keys, over the Halcyon shell's (which do nothing while that shell is stopped). Halcyon's own keys (apps
 # like Super+W the browser, windows, workspaces, modes) stay as they are.
 SUMMIT_BINDS = (
-    ("SUPER + Space", SUMMIT_MENU + "apps", "Summit: Apps"),
-    ("ALT + TAB", SUMMIT_MENU + "windows", "Summit: Switch windows"),
-    ("SUPER + Tab", SUMMIT_MENU + "windows", "Summit: Windows"),
-    ("SUPER + V", SUMMIT_MENU + "clipboard", "Summit: Clipboard"),
-    ("SUPER + Escape", SUMMIT_MENU + "power", "Summit: Power menu"),
+    ("SUPER + Space", SUMMIT_QS + "launcher || " + SUMMIT_MENU + "apps", "Summit: Apps"),
+    ("ALT + TAB", SUMMIT_QS + "windows || " + SUMMIT_MENU + "windows", "Summit: Switch windows"),
+    ("SUPER + Tab", SUMMIT_QS + "windows || " + SUMMIT_MENU + "windows", "Summit: Windows"),
+    ("SUPER + V", SUMMIT_QS + "clipboard || " + SUMMIT_MENU + "clipboard", "Summit: Clipboard"),
+    ("SUPER + Escape", SUMMIT_QS + "power || " + SUMMIT_MENU + "power", "Summit: Power menu"),
     # The keys cheat sheet is Summit's own pane; Rofi's list when Summit is not running.
     ("SUPER + Slash", SUMMIT_QS + "keys || " + SUMMIT_MENU + "keys", "Summit: Keybinds"),
     ("SUPER + SHIFT + Slash", SUMMIT_QS + "hyprkeys || " + SUMMIT_MENU + "hyprkeys", "Summit: Hypr keys"),
@@ -632,20 +635,20 @@ SUPER_TAP = ("SUPER + SUPER_L", "SUPER + SUPER_R")
 # Summit's layers of frosted glass, blurred behind. (Its hypr mode glow and the side menu's edge strip are not glass.)
 SUMMIT_LAYERS = (("summit-top", 0.05), ("summit-bottom", 0.05), ("summit-themes", 0.05), ("summit-hyprmode", 0.05),
                  ("summit-sidemenu", 0.05), ("summit-notifications", 0.05), ("summit-banner", 0.05),
-                 ("summit-cheatsheet", 0.3), ("rofi", 0.05))
+                 ("summit-cheatsheet", 0.3), ("summit-menu", 0.05), ("rofi", 0.05))
 SUMMIT_PINNED = ["firefox", "org.kde.dolphin", "kitty", "org.kde.kate", "code"]
 
 
 def summit_lua():
     """theme.lua's part for a Summit theme: its keys and its bars' blur."""
-    out = ["", "-- Summit runs instead of the Halcyon shell (halcyon/desktop-shell): Rofi menus, its theme picker, and",
+    out = ["", "-- Summit runs instead of the Halcyon shell (halcyon/desktop-shell): its own menus, its theme picker, and",
            "-- frosted glass. Super+Shift+T (or Ctrl+Super+Shift+T) opens the themes, Super+/ every key."]
     for key, command, description in SUMMIT_BINDS:
         out.append(f'pcall(hl.unbind, "{key}")')
         out.append(f'hl.bind("{key}", hl.dsp.exec_cmd("{command}"), {{ description = "{description}" }})')
     for key in SUPER_TAP:
         out.append(f'pcall(hl.unbind, "{key}")')
-        out.append(f'hl.bind("{key}", hl.dsp.exec_cmd("{SUMMIT_MENU}apps"), {{ release = true }})')
+        out.append(f'hl.bind("{key}", hl.dsp.exec_cmd("{SUMMIT_QS}launcher || {SUMMIT_MENU}apps"), {{ release = true }})')
     for name, alpha in SUMMIT_LAYERS:
         out.append(f'hl.layer_rule({{ name = "{name}", match = {{ namespace = "{name}" }}, blur = true, '
                    f'ignore_alpha = {alpha} }})')
@@ -749,6 +752,30 @@ def summit_rofi(colours, own=None):
     return "\n".join(lines) + "\n"
 
 
+def summit_lock(colours, own=None):
+    """hyprlock's colours for Summit's lock screen (halcyon/summit/hyprlock.conf): the theme's, with yours over them."""
+    own = summit_own_colours() if own is None else own
+    colours = with_own_colours(colours, own)
+
+    def rgba(colour, alpha):
+        return f"rgba({colour.lstrip('#').upper()}{alpha:02X})"
+    glass = neutral(colours["surface_high"])
+    lines = ["# Written by halcyon-theme for Summit's lock screen: the active theme's colours.",
+             f"$summit_text = {rgba(colours['text'], 0xFF)}",
+             f"$summit_muted = {rgba(colours['muted'], 0xFF)}",
+             f"$summit_accent = {rgba(colours['accent'], 0xFF)}",
+             f"$summit_warm = {rgba(colours['warm'], 0xFF)}",
+             f"$summit_glass = {rgba(glass, 0x70)}",
+             f"$summit_glass_hi = {rgba(glass, 0x98)}"]
+    return "\n".join(lines) + "\n"
+
+
+def write_summit_colours(colours):
+    """Summit's Rofi menus' and lock screen's colours."""
+    write_atomic(SUMMIT_ROFI, summit_rofi(colours))
+    write_atomic(SUMMIT_LOCK, summit_lock(colours))
+
+
 def cmd_summit_colors(_args):
     """`halcyon summit-colors`: Summit's Rofi colours again, after you changed yours in Settings."""
     try:
@@ -758,8 +785,8 @@ def cmd_summit_colors(_args):
     colours = data.get("colors") if isinstance(data, dict) else None
     if not isinstance(colours, dict) or not colours:
         colours = summit_colours({})   # the defaults: no theme has run Summit yet
-    write_atomic(SUMMIT_ROFI, summit_rofi(colours))
-    print(f"wrote {SUMMIT_ROFI}")
+    write_summit_colours(colours)
+    print(f"wrote {SUMMIT_ROFI} and {SUMMIT_LOCK}")
     return 0
 
 
@@ -783,7 +810,7 @@ def seed_summit(theme, wallpaper):
     if isinstance(fonts.get("appearance.fonts.main"), str):
         data["font"] = fonts["appearance.fonts.main"]
     write_atomic(SUMMIT_FILE, json.dumps(data, indent=2) + "\n")
-    write_atomic(SUMMIT_ROFI, summit_rofi(colours))
+    write_summit_colours(colours)
 
 
 def first_terminal():

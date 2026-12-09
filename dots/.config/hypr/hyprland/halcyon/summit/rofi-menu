@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Summit's menus, in Rofi with Summit's look (summit.rasi, here) and the active theme's colours.
+# Summit's menus in Rofi, for when Summit is not running: Summit has its own (popups/Menus.qml), which the keys open
+# first. In Summit's look (summit.rasi, here) and the active theme's colours.
 #
 #   rofi-menu apps        the app launcher (Super+Space, the bar's mountain button)
 #   rofi-menu windows     the open windows (Alt+Tab): Enter goes to one, Alt+1…9 sends it to that workspace,
@@ -35,9 +36,9 @@ fi
 fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/halcyon"
 # Older cuts of the icons (SummitSymbols.ttf, SummitSymbols-v3.ttf...) are taken away: one icon font in there.
 for old in "$fonts"/SummitSymbols*.ttf; do
-    [[ -e "$old" && "${old##*/}" != SummitSymbols-v4.ttf ]] && rm -f -- "$old"
+    [[ -e "$old" && "${old##*/}" != SummitSymbols-v5.ttf ]] && rm -f -- "$old"
 done
-for font in SummitSymbols-v4 SummitSans; do
+for font in SummitSymbols-v5 SummitSans; do
     file="$HOME/.config/quickshell/Summit/assets/fonts/$font.ttf"
     if [[ -r "$file" ]] && ! cmp -s "$file" "$fonts/$font.ttf"; then
         mkdir -p "$fonts" && cp -f "$file" "$fonts/$font.ttf" && fc-cache -f "$fonts" >/dev/null 2>&1
@@ -48,7 +49,7 @@ theme_args=(-config "${SUMMIT_ROFI_CONFIG:-$here/summit.rasi}")
 
 # The prompts are icons from Summit Symbols, drawn from their names. Without the font in fontconfig they would show as
 # those names ("partly_cloudy_day"), so then the prompts are plain words in the text font.
-if command -v fc-list >/dev/null 2>&1 && [[ -n "$(fc-list "Summit Symbols v4" family 2>/dev/null)" ]]; then
+if command -v fc-list >/dev/null 2>&1 && [[ -n "$(fc-list "Summit Symbols v5" family 2>/dev/null)" ]]; then
     export HAVE_SUMMIT_SYMBOLS=1
 else
     export HAVE_SUMMIT_SYMBOLS=0

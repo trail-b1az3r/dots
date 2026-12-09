@@ -240,7 +240,7 @@ class FontTests(unittest.TestCase):
     def test_the_package_carries_the_fonts(self):
         pkg = ROOT / "sdata/dist-arch/illogical-impulse-summit"
         pkgbuild = (pkg / "PKGBUILD").read_text()
-        for name in ("SummitSymbols-v4.ttf", "SummitSans.ttf", "SummitSans-OFL.txt"):
+        for name in ("SummitSymbols-v5.ttf", "SummitSans.ttf", "SummitSans-OFL.txt"):
             self.assertEqual((pkg / name).read_bytes(), (SUMMIT / "assets/fonts" / name).read_bytes(), name)
             self.assertIn(hashlib.sha256((pkg / name).read_bytes()).hexdigest(), pkgbuild, name)
         for dep in ("ttf-iosevka-nerd", "hyprsunset", "brightnessctl", "hyprpicker", "hyprshot"):

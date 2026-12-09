@@ -1,0 +1,31 @@
+#!/bin/sh
+# One quiet line under the clock on Summit's lock screen: the weather halcyon-weather last fetched, and the battery.
+# "7° Partly cloudy · 82%"; either half is left out when there is nothing to say. Fast: hyprlock runs it each minute.
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/halcyon/weather.json"
+weather=""
+if [ -r "$cache" ] && command -v python3 >/dev/null 2>&1; then
+    weather="$(python3 - "$cache" <<'EOF' 2>/dev/null
+import json, sys
+words = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Drizzle",
+         53: "Drizzle", 55: "Drizzle", 61: "Rain", 63: "Rain", 65: "Heavy rain", 71: "Snow", 73: "Snow",
+         75: "Heavy snow", 80: "Showers", 81: "Showers", 82: "Heavy showers", 95: "Thunderstorm", 96: "Thunderstorm",
+         99: "Thunderstorm"}
+now = json.load(open(sys.argv[1])).get("current") or {}
+t = now.get("temperature")
+if isinstance(t, (int, float)):
+    print(f"{round(t)}° {words.get(now.get('weather_code'), '')}".strip())
+EOF
+)"
+fi
+battery=""
+for bat in /sys/class/power_supply/BAT*; do
+    [ -r "$bat/capacity" ] || continue
+    battery="$(cat "$bat/capacity")%"
+    [ "$(cat "$bat/status" 2>/dev/null)" = Charging ] && battery="$battery, charging"
+    break
+done
+if [ -n "$weather" ] && [ -n "$battery" ]; then
+    printf '%s  ·  %s\n' "$weather" "$battery"
+else
+    printf '%s%s\n' "$weather" "$battery"
+fi
