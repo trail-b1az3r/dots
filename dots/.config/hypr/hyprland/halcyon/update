@@ -199,6 +199,28 @@ plus_apply() {
     return 0
 }
 
+# --- Quickshell -------------------------------------------------------------------------------------------------------
+# Quickshell uses Qt's private API, so a build works only with the Qt release it was built against: after Qt 6.12.0
+# became 6.12.1, a Quickshell built for 6.12.0 can crash (`quickshell --private-check-compat` says so). Ours
+# (illogical-impulse-quickshell-git, from sdata/) is rebuilt against the Qt that is installed, whichever that is.
+quickshell_apply() {
+    command -v quickshell >/dev/null 2>&1 || return 0
+    quickshell --private-check-compat >/dev/null 2>&1 && return 0
+    local qt
+    qt="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"
+    if pacman -Q illogical-impulse-quickshell-git >/dev/null 2>&1 &&
+       [[ -f "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git/PKGBUILD" ]]; then
+        local work
+        work="$(mktemp -d)"
+        cp -r "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git/." "$work/"
+        echo "Quickshell: built for another Qt release; rebuilding it for Qt ${qt:-as installed}"
+        in_terminal "Rebuilding Quickshell for Qt ${qt:-as installed}" bash -c "cd $(printf '%q' "$work") && makepkg -Afsi --noconfirm"
+    else
+        echo "Quickshell: built for another Qt release than ${qt:-the installed one}; rebuild its package"
+        notify "Quickshell needs rebuilding" "It was built for another Qt release than ${qt:-the installed one}, which can make it crash. Rebuild your quickshell package (./setup install does it for Halcyon's)." -u normal
+    fi
+}
+
 check() {
     MODE=check
     repo
@@ -350,6 +372,7 @@ apply() {
         echo "Already up to date."
         notify "Halcyon is up to date" "Nothing new on main." -u low
         [[ "$what" == all ]] && plus_apply
+        quickshell_apply
         return 0
     fi
 
@@ -414,6 +437,7 @@ apply() {
     (( needs_install )) && body+=" Install steps or packages changed: run ./setup install in $REPO to finish."
     notify "Halcyon updated" "$body"
     [[ "$what" == all ]] && plus_apply
+    quickshell_apply
     # Last, since restarting the shell ends a run that the shell itself started.
     # The desktop shell that is running: the Halcyon shell, or MacShell under the Liquid Glass theme.
     local unit

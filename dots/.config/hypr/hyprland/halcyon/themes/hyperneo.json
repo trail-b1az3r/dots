@@ -1,6 +1,6 @@
 {
   "name": "HyperNeo",
-  "description": "macOS-style in ember and neon: a menu bar and a dock, squircle windows with deep soft shadows, springy animations.",
+  "description": "macOS-style in ember: a menu bar and a dock, squircle windows with soft shadows, springy animations. Flat smoked panels, one accent, and the windows' 1 px border the only outline on screen.",
   "wallpaper": "wallpapers/hyperNeo-alt1-fire.png",
   "seed": "#FF9A5C",
   "scheme": "scheme-fidelity",
@@ -67,19 +67,19 @@
     "gaps_in": 6,
     "gaps_out": 14,
     "border_size": 1,
-    "active_border": "rgba(FFD2B84D)",
-    "inactive_border": "rgba(FFFFFF14)",
+    "active_border": "rgba(FFB48A59)",
+    "inactive_border": "rgba(FFFFFF0F)",
     "blur_size": 18,
     "blur_passes": 3,
-    "blur_vibrancy": 0.35,
+    "blur_vibrancy": 0.18,
     "blur_popups": true,
-    "shadow_color": "rgba(000000A6)",
-    "shadow_color_inactive": "rgba(00000059)",
-    "shadow_range": 48,
+    "shadow_color": "rgba(00000070)",
+    "shadow_color_inactive": "rgba(00000038)",
+    "shadow_range": 22,
     "shadow_render_power": 3,
     "shadow_offset": [
       0,
-      14
+      6
     ],
     "dim_inactive": false,
     "curves": {
@@ -165,11 +165,11 @@
     "native_blur": {
       "variant": 8,
       "options": {
-        "acrylic:refraction": 16,
-        "acrylic:bulb": 40,
+        "acrylic:refraction": 0,
+        "acrylic:bulb": 0,
         "acrylic:clarity": 0.86,
-        "acrylic:aberration": 0.015,
-        "acrylic:tint": "rgba(FFFFFF14)"
+        "acrylic:aberration": 0,
+        "acrylic:tint": "rgba(17111266)"
       }
     }
   },

@@ -8,7 +8,7 @@ import "../../../common/neu"
 /**
  * The plate behind a wallpaper widget, in the active Halcyon theme's shapes: the same look as the revolver's drum.
  *
- *   kind "disc"   a clock face: a glowing ring (Red Sun), a cut glass octagon (glass themes), a squircle (HyperNeo),
+ *   kind "disc"   a clock face: a glowing ring (Red Sun), a cut glass octagon (glass themes), a flat squircle with no edge (HyperNeo),
  *                 a gold rail (Star Rail), a keycap (the anime themes; Manga Ink Dark's in negative), a hush (Silence),
  *                 a soft dome pressed out of the page (Neumorph)
  *   kind "card"   a card: a dusk capsule with an ember edge, a cut stone, a squircle card, a gold-framed card, a keycap,
@@ -35,6 +35,8 @@ Item {
     readonly property bool keycap: style.plate === "keycap"
     readonly property bool hush: style.plate === "hush"
     readonly property bool sao: style.plate === "sao"
+    // HyperNeo: one flat smoked colour, no outline and no lit edge (the windows carry the only outline on screen).
+    readonly property bool calm: style.id === "hyperneo"
     // Manga Ink: the dock's own manga panel (dock/DockFrame.qml), so the cards and the dock are drawn alike.
     readonly property bool manga: style.plate === "manga"
     // Neumorph: no outline or fill of its own, the page's material pressed up (common/neu/Neu.qml).
@@ -134,8 +136,9 @@ Item {
             Shape {
                 anchors.fill: parent
                 ShapePath {
-                    strokeWidth: plate.keycap ? 2.5 : plate.redSun ? 2.4 : plate.hush ? 1 : (plate.style.drum === "rail" ? 2 : 1.2)
-                    strokeColor: plate.keycap ? plate.keyEdge
+                    strokeWidth: plate.calm ? -1 : plate.keycap ? 2.5 : plate.redSun ? 2.4 : plate.hush ? 1 : (plate.style.drum === "rail" ? 2 : 1.2)
+                    strokeColor: plate.calm ? "transparent"
+                               : plate.keycap ? plate.keyEdge
                                : plate.sao ? plate.keyEdge
                                : plate.hush ? plate.withAlpha(plate.colOn, 0.09)
                                : plate.redSun ? plate.colGlow
@@ -146,7 +149,8 @@ Item {
                         x1: 0; y1: 0; x2: plate.width * 0.35; y2: plate.height
                         GradientStop {
                             position: 0.0
-                            color: plate.keycap ? Qt.lighter(plate.solidBase, 1.08)
+                            color: plate.calm ? plate.withAlpha("#171112", 0.9)
+                                 : plate.keycap ? Qt.lighter(plate.solidBase, 1.08)
                                  : plate.sao ? "#FFFFFF"
                                  : plate.hush ? plate.withAlpha("#0a0809", 0.9)
                                  : plate.redSun ? plate.withAlpha("#1c1018", 0.78)
@@ -155,7 +159,8 @@ Item {
                         }
                         GradientStop {
                             position: 1.0
-                            color: plate.keycap ? Qt.lighter(plate.solidBase, 1.08)
+                            color: plate.calm ? plate.withAlpha("#171112", 0.9)
+                                 : plate.keycap ? Qt.lighter(plate.solidBase, 1.08)
                                  : plate.sao ? "#E2E7EC"
                                  : plate.hush ? plate.withAlpha("#020102", 0.92)
                                  : plate.redSun ? plate.withAlpha("#09060c", 0.86)
@@ -169,7 +174,7 @@ Item {
                 ShapePath {
                     strokeWidth: plate.redSun ? 1 : 1.6
                     strokeColor: plate.keycap ? plate.withAlpha(plate.style.edge ? plate.style.edge : plate.colOn, 0.78)
-                               : plate.hush ? "transparent"
+                               : plate.hush || plate.calm ? "transparent"
                                : plate.redSun ? plate.withAlpha(plate.colHot, 0.85) : plate.withAlpha("#ffffff", plate.style.drum === "facets" ? 0.3 : 0.12)
                     fillColor: "transparent"
                     PathSvg { path: Styles.plateOutline(plate.style, plate.kind, plate.width, plate.height, plate.redSun ? 2 : 5) }

@@ -162,10 +162,27 @@ Item {
                 }
             }
 
-            // HyperNeo: smoked glass, lit from above, in a neon ring with a soft glow outside it.
+            // HyperNeo (calm): a flat smoked disc in a thin ring of the one accent, and nothing else round it.
             Shape {
                 anchors.fill: parent
-                visible: drum.style.drum === "neo"
+                visible: drum.style.drum === "neo" && drum.style.calm === true
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: "#171112"
+                    PathSvg { path: Styles.circle(drum.c, drum.c, 108) }
+                }
+                ShapePath {
+                    strokeWidth: -1
+                    fillRule: ShapePath.OddEvenFill
+                    fillColor: drum.withAlpha(drum.colAccent, 0.85)
+                    PathSvg { path: Styles.annulus(drum.c, drum.c, 107, 108.6) }
+                }
+            }
+
+            // Sword Art Online: the neon ring (HyperNeo's, before it went calm), with a soft glow outside it.
+            Shape {
+                anchors.fill: parent
+                visible: drum.style.drum === "neo" && drum.style.calm !== true
                 ShapePath {
                     strokeWidth: -1
                     fillGradient: RadialGradient {
@@ -695,7 +712,7 @@ Item {
                                 anchors.fill: parent
                                 visible: !drum.redSun
                                 readonly property real h: slot.size / 2
-                                readonly property color fill: slot.live ? drum.colAccent : drum.style.drum === "neo" ? "#3a2a2c" : drum.colChamber
+                                readonly property color fill: slot.live ? drum.colAccent : drum.style.calm ? "#2a2022" : drum.style.drum === "neo" ? "#3a2a2c" : drum.colChamber
                                 // A bubble's tail points at the hub, wherever the drum has turned it.
                                 readonly property real tailAngle: Math.atan2(drum.c - slot.point.y, drum.c - slot.point.x) * 180 / Math.PI + rotor.rotation
 
@@ -719,6 +736,7 @@ Item {
                                                : drum.style.chamber === "bubble" ? drum.inkColour
                                                : drum.style.chamber === "lens" ? drum.withAlpha(drum.colAccent, slot.live ? 1 : 0.6)
                                                : drum.style.chamber === "hex" ? drum.withAlpha(drum.colAccent, slot.live ? 1 : 0.8)
+                                               : drum.style.calm ? "transparent"
                                                : drum.style.drum === "neo" ? (slot.live ? Qt.lighter(drum.colAccent, 1.3) : drum.withAlpha("#ffffff", 0.16))
                                                : drum.withAlpha(Qt.darker(chamberShape.fill, 1.4), 0.9)
                                     fillGradient: LinearGradient {
@@ -726,9 +744,11 @@ Item {
                                         // Manga Ink's bubbles are flat: paper, or ink for the live one.
                                         GradientStop { position: 0.0; color: drum.redSun ? drum.colHot
                                                                     : drum.style.chamber === "bubble" ? (slot.live ? drum.inkColour : drum.paperColour)
+                                                                    : drum.style.calm ? drum.withAlpha(chamberShape.fill, slot.live ? 0.98 : 0.8)
                                                                     : drum.withAlpha(Qt.lighter(chamberShape.fill, 1.35), drum.style.chamber === "gem" ? 0.42 : (slot.live ? 0.98 : 0.72)) }
                                         GradientStop { position: 1.0; color: drum.redSun ? (slot.live ? drum.colGlow : Qt.darker(drum.colGlow, 1.6))
                                                                     : drum.style.chamber === "bubble" ? (slot.live ? drum.inkColour : drum.paperColour)
+                                                                    : drum.style.calm ? drum.withAlpha(chamberShape.fill, slot.live ? 0.98 : 0.8)
                                                                     : drum.withAlpha(Qt.darker(chamberShape.fill, 1.15), drum.style.chamber === "gem" ? 0.22 : (slot.live ? 0.98 : 0.62)) }
                                     }
                                     PathSvg { path: chamberShape.outline(drum.redSun ? slot.size * 0.22 : 1) }
@@ -736,7 +756,7 @@ Item {
                                 // The gem's flat top, and a specular line on every body.
                                 ShapePath {
                                     strokeWidth: drum.style.chamber === "gem" ? 1 : 1.4
-                                    strokeColor: drum.withAlpha("#ffffff", drum.style.chamber === "gem" ? 0.6 : (drum.redSun || drum.style.chamber === "bubble" || drum.style.chamber === "lens" ? 0 : 0.22))
+                                    strokeColor: drum.withAlpha("#ffffff", drum.style.chamber === "gem" ? 0.6 : (drum.redSun || drum.style.calm || drum.style.chamber === "bubble" || drum.style.chamber === "lens" ? 0 : 0.22))
                                     fillColor: drum.style.chamber === "gem" ? drum.withAlpha("#ffffff", 0.1) : "transparent"
                                     capStyle: ShapePath.RoundCap
                                     PathSvg {
@@ -836,7 +856,7 @@ Item {
                     fillColor: drum.style.hub === "eye" ? drum.withAlpha("#ffffff", 0.85) : "transparent"
                     PathSvg { path: drum.style.hub === "eye" ? Styles.circle(drum.c + 3.5, drum.c - 3.5, 1.6) : "" }
                 }
-                // HyperNeo: a neon ring round the hub.
+                // HyperNeo: a thin accent ring round the hub (Sword Art Online's runs through its colours).
                 ShapePath {
                     strokeWidth: -1
                     fillRule: ShapePath.OddEvenFill
@@ -844,10 +864,10 @@ Item {
                         centerX: drum.c; centerY: drum.c
                         angle: 90
                         GradientStop { position: 0.0; color: drum.style.hub === "neo" ? drum.colAccent : "transparent" }
-                        GradientStop { position: 0.5; color: drum.style.hub === "neo" ? drum.neoThird : "transparent" }
+                        GradientStop { position: 0.5; color: drum.style.hub === "neo" ? (drum.style.calm ? drum.colAccent : drum.neoThird) : "transparent" }
                         GradientStop { position: 1.0; color: drum.style.hub === "neo" ? drum.colAccent : "transparent" }
                     }
-                    PathSvg { path: drum.style.hub === "neo" ? Styles.annulus(drum.c, drum.c, 24, 26.5) : "" }
+                    PathSvg { path: drum.style.hub === "neo" ? Styles.annulus(drum.c, drum.c, 24, drum.style.calm ? 25.4 : 26.5) : "" }
                 }
                 // After ICEY: a snowflake on the hub.
                 ShapePath {

@@ -92,6 +92,10 @@ Updating also updates **hyprland-plus** when its branch has moved on: `hyprctl-l
 password, so from the bar's button it opens a terminal window to ask in. One installed from the AUR is updated with
 your AUR helper instead. Log out and back in afterwards to run the new build.
 
+It also rebuilds **Quickshell** when Qt has moved on under it (Qt 6.12.0 to 6.12.1, say): Quickshell uses Qt's
+private API, so a build made for one Qt release can crash on another (`quickshell --private-check-compat` tells).
+Halcyon's package is rebuilt against the Qt you have, in a terminal window that asks for your password.
+
 ```sh
 halcyon update                       # what is installed and waiting (Halcyon and hyprland-plus), the last problem
 halcyon update apply                 # update both now

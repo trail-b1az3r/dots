@@ -18,10 +18,11 @@ var STYLES = {
                  hub: "prism", hammer: "shard", glow: 0.5, waves: 0, statusLabel: true },
     "hyperneo": { id: "hyperneo", drum: "squircle", chamber: "squircle", chamberSize: 48, orbit: 79, names: true,
                   hub: "squircle", hammer: "pill", glow: 0.45, waves: 0, statusLabel: true },
-    // HyperNeo, the revolver only: a smoked-glass disc in a neon ring that runs ember, rose, violet and back, fine
-    // ticks that turn with it, dark glass app-icon chambers (the live one lit ember), and a neon ring round the hub.
+    // HyperNeo, the revolver only: a flat smoked disc in a thin ring of the one accent (calm: no glow band, no
+    // gradient, no glass highlight), fine ticks that turn with it, dark app-icon chambers (the live one lit ember),
+    // and a thin accent ring round the hub.
     "neo":     { id: "neo", drum: "neo", chamber: "squircle", chamberSize: 46, orbit: 80, names: true,
-                 hub: "neo", hammer: "pill", glow: 0.55, waves: 0, statusLabel: true },
+                 hub: "neo", hammer: "pill", glow: 0.2, waves: 0, statusLabel: true, calm: true },
     // Sword Art Online: HyperNeo's ring with no disc inside it (bare), so the wallpaper shows through, running the
     // menu's orange into crimson and silver.
     "sao":     { id: "sao", drum: "neo", chamber: "squircle", chamberSize: 46, orbit: 80, names: true,

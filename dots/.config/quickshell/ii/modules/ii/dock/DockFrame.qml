@@ -8,7 +8,7 @@ import "../../common/neu"
 /**
  * The dock's frame in each Halcyon theme that isn't a glass one (Dock.qml loads it in place of the plain panel):
  *
- *   hyperneo  smoked glass in a neon edge (ember, rose, violet), a lit lip on top and an ember glow along the bottom
+ *   hyperneo  a flat smoked panel, no edge or glow (the windows carry the only outline)
  *   hsr       Star Rail's gold rail: a double gold frame, a dashed track along the bottom, a star at each end
  *   red-sun   a dusk capsule, violet into night, its edge lit like the ring, a red ring at the left end
  *   icey      After ICEY's HUD: chamfered corners, a cyan edge, corner brackets, gold diamonds at the ends, and a
@@ -52,74 +52,13 @@ Item {
     }
 
     // ── HyperNeo ───────────────────────────────────────────────────────────────────
-    // Smoked glass in a neon edge that runs ember, rose, violet; a lit lip along the top and an ember glow
-    // reflected along the bottom, brightest in the middle. Plain rectangles and gradients: no shaders, no layers.
-    Item {
+    // A flat smoked panel in the theme's own dark, and nothing drawn round it: no neon edge, no lit lip, no glow. The
+    // windows have the only outline on screen (Hyprland's 1 px border), and the accent is kept for what is active.
+    Rectangle {
         anchors.fill: parent
         visible: frame.kind === "hyperneo"
-        // The neon edge: a gradient slab with the glass laid 1.5 px inside it.
-        Rectangle {
-            anchors.fill: parent
-            radius: frame.r
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: frame.withAlpha(frame.colAccent, 0.95) }
-                GradientStop { position: 0.5; color: frame.withAlpha(frame.colAccent2, 0.95) }
-                GradientStop { position: 1.0; color: frame.withAlpha("#9b7bff", 0.95) }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1.5
-            radius: frame.r - 1.5
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: frame.withAlpha("#2a1c1e", 0.94) }
-                GradientStop { position: 0.55; color: frame.withAlpha("#160f11", 0.95) }
-                GradientStop { position: 1.0; color: frame.withAlpha("#0c0809", 0.96) }
-            }
-        }
-        // The lit lip.
-        Rectangle {
-            anchors.top: parent.top
-            anchors.topMargin: 2.5
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - 2 * frame.r
-            height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: frame.withAlpha("#ffffff", 0) }
-                GradientStop { position: 0.5; color: frame.withAlpha("#ffffff", 0.22) }
-                GradientStop { position: 1.0; color: frame.withAlpha("#ffffff", 0) }
-            }
-        }
-        // The glow along the bottom: a bright line, brightest in the middle, with a soft halo above it.
-        Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 2
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width * 0.7
-            height: 6
-            radius: 3
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: frame.withAlpha(frame.colAccent, 0) }
-                GradientStop { position: 0.5; color: frame.withAlpha(frame.colAccent, 0.22) }
-                GradientStop { position: 1.0; color: frame.withAlpha(frame.colAccent2, 0) }
-            }
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 2
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width * 0.62
-            height: 1.5
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: frame.withAlpha(frame.colAccent, 0) }
-                GradientStop { position: 0.5; color: Qt.lighter(frame.colAccent, 1.25) }
-                GradientStop { position: 1.0; color: frame.withAlpha(frame.colAccent2, 0) }
-            }
-        }
+        radius: Math.min(frame.r, 12)
+        color: frame.withAlpha("#171112", 0.92)
     }
 
     // ── Sword Art Online ───────────────────────────────────────────────────────────
