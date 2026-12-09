@@ -3,7 +3,7 @@
 
 // Summit: Halcyon's clean shell (HyperNeo v2). A top bar of three floating groups, a bottom bar of apps, the
 // wallpaper, and a side menu down the right (the Halcyon shell's sidebar: sliders, quick toggles, notifications, the
-// calendar, to-do list and timer). Menus are rofi (Halcyon's config), the forecast is its own window, and the theme
+// calendar, to-do list and timer). Its menus (apps, documents, windows, clipboard, power, the forecast) are its own panes, and the theme
 // picker is a pane of frosted glass. Everything is frosted glass: Hyprland blurs behind each layer. Summit is the
 // notification server while it runs; important notifications (a tiny local model) open under the clock.
 // Started by halcyon-summit.service when the active theme's desktop_shell is "Summit" (halcyon/desktop-shell).
@@ -36,6 +36,9 @@ ShellRoot {
     ThemePicker {
         id: themePicker
     }
+
+    // The apps, documents, windows, clipboard, power menu and forecast: Summit's own menus (they were Rofi).
+    Menus {}
 
     // Hypr mode's keys, while it is on (Super+Ctrl+H), and its glow round every screen.
     HyprMode {}
@@ -76,8 +79,11 @@ ShellRoot {
     IpcHandler {
         target: "summit"
         function launcher(): void { Actions.launcher(); }
+        function documents(): void { Actions.documents(); }
         function power(): void { Actions.power(); }
         function windows(): void { Actions.windows(); }
+        function clipboard(): void { Actions.clipboard(); }
+        function forecast(): void { Actions.forecast(); }
         function themes(): void { themePicker.toggle(); }
         function keys(): void { cheatsheet.toggle("all"); }
         function hyprkeys(): void { cheatsheet.toggle("hypr"); }

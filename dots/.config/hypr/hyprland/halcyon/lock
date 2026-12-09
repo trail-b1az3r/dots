@@ -2,7 +2,7 @@
 # Halcyon: lock the screen with the running shell's lock screen (hypridle's lock_cmd, so Super+L and sleep too).
 #   ii        the shell's own lock (quickshell:lock on Hyprland, its IPC on niri), or hyprlock when it isn't running
 #   MacShell  MacLock, a separate Quickshell process so a shell crash can never take the lock with it
-#   Summit    hyprlock (Summit has no lock screen of its own)
+#   Summit    its own lock screen: hyprlock with Summit's look (summit/hyprlock.conf), else the plain hyprlock
 #   Noctalia  its own lock screen (noctalia msg lock), or hyprlock if it doesn't answer
 set -u
 here="$(dirname "$0")"
@@ -23,6 +23,22 @@ if [ -n "${NIRI_SOCKET:-}" ]; then
     exit 0
 fi
 if [ "$("$here/desktop-shell")" = Summit ]; then
+    pidof hyprlock >/dev/null && exit 0
+    # Summit's own lock screen (summit/hyprlock.conf): its colours and wallpaper are made ready first, and if it does not
+    # start (a hyprlock too old for it, say) the plain one locks instead, so the screen always locks.
+    state="${XDG_STATE_HOME:-$HOME/.local/state}/halcyon"
+    cache="${XDG_CACHE_HOME:-$HOME/.cache}/halcyon"
+    mkdir -p "$cache"
+    [ -r "$state/summit-lock-colors.conf" ] || "$here/halcyon-theme" summit-colors >/dev/null 2>&1 \
+        || { mkdir -p "$state" && : > "$state/summit-lock-colors.conf"; }
+    wallpaper="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("wallpaper", ""))' \
+        "$state/summit.json" 2>/dev/null)"
+    case "$wallpaper" in
+        *.png|*.jpg|*.jpeg|*.webp) [ -r "$wallpaper" ] || wallpaper=screenshot ;;
+        *) wallpaper=screenshot ;;   # an animated wallpaper or none: what was on the screen, blurred
+    esac
+    printf '$summit_wallpaper = %s\n' "$wallpaper" > "$cache/summit-lock.conf"
+    hyprlock -c "$here/summit/hyprlock.conf" && exit 0
     pidof hyprlock >/dev/null || exec hyprlock
     exit 0
 fi

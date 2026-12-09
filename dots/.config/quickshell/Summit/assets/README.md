@@ -1,6 +1,6 @@
 # Summit's assets
 
-## fonts/SummitSymbols-v4.ttf
+## fonts/SummitSymbols-v5.ttf
 
 [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google, Apache License 2.0
 (`/licenses/Apache-2.0.txt` in this repository). Cut with fontTools to the icons Summit and its Rofi menus use, with
