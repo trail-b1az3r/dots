@@ -74,6 +74,8 @@ require("hyprland.halcyon.desk")
 require("hyprland.halcyon.gamemode")
 -- The super battery saver, last, so its animations, blur and shadows win (halcyon saver).
 require("hyprland.halcyon.saver")
+-- Protection (sudo halcyon protection): the AI-image and nudity blocker, while it is on (protection.lua).
+require("hyprland.halcyon.protection")
 
 -- How new windows are placed, from Settings > Interface > Windows (halcyon-theme placement).
 local placementFile = stateHome .. "/halcyon/placement.lua"

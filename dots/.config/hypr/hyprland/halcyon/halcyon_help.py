@@ -115,6 +115,13 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("weather units metric|imperial", "°C and km/h, or °F and mph"),
         ("weather on|off|auto", "fetch it always, never, or while Summit is the desktop shell (auto, the default)"),
     ]),
+    ("Protection (AI images and nudity)", [
+        ("protection [on|off]", "run with sudo: cover AI-made images and nudity in every window with the colour around them, "
+                                "or stop; bare, it switches. Discord and Hugging Face are left alone"),
+        ("protection status [--json]", "whether it is on, and the plugin, its detectors and the Firefox extension"),
+        ("protection apply", "make the session match the saved choice, building the plugin if needed (login runs this)"),
+        ("protection install", "let `sudo halcyon` find this command (/usr/local/bin/halcyon; ./setup install does it)"),
+    ]),
     ("On the screen", [
         ("osd [avizo|shell|test] [--json]", "which volume and brightness popup is on: Avizo's, or the shell's own"),
         ("annotate [on|off|toggle] [--json]", "draw on the screen with Wayscriber (SUPER + SHIFT + D): status, at login, show or hide"),

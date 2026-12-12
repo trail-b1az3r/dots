@@ -3220,6 +3220,9 @@ def main(argv):
     if argv and argv[0] == "audio":
         tool = HERE / "halcyon_audio.py"
         os.execv(sys.executable, [sys.executable, str(tool), *argv[1:]])
+    if argv and argv[0] == "protection":
+        tool = HERE / "halcyon_protection.py"
+        os.execv(sys.executable, [sys.executable, str(tool), *argv[1:]])
     if argv and argv[0] == "wifi":
         tool = HERE / "halcyon_wifi.py"
         os.execv(sys.executable, [sys.executable, str(tool), *argv[1:]])

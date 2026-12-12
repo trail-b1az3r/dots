@@ -44,6 +44,7 @@ HALCYON_PAGES = [
     ("hyprland-plus.md", "hyprland-plus.html", "hyprland-plus"),
     ("voice-assistant.md", "voice-assistant.html", "Voice assistant"),
     ("browsers.md", "browsers.html", "Browsers and USB"),
+    ("protection.md", "protection.html", "Protection"),
     ("architecture.md", "architecture.html", "Architecture"),
     ("development.md", "development.html", "Development"),
 ]

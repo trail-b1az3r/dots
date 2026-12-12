@@ -39,6 +39,7 @@ On top of that, Halcyon adds:
 | **Browser themes** | Firefox and Chromium take the desktop's colours, from a theme or the wallpaper. [More below.](#browsers) |
 | **Server mode** | One button in **Settings > Halcyon**: no suspend, no automatic lock or screen blanking, until you stop it. [More below.](#server-mode) |
 | **Settings** | One Settings window at a time: opening it again brings it to the monitor you are on. **Search** at the top (`Ctrl + F`) finds any setting on any page by its name or what it does, and takes you to it (its section opened, the setting outlined); `qs -p ~/.config/quickshell/ii/settings.qml ipc call settings reveal "wall"` does the same from a script. Every section folds shut with a click on its title, and stays that way. |
+| **Protection** | `sudo halcyon protection` covers AI-made images and nudity in every window with the colour around them. Discord and Hugging Face are left alone. [More below.](#protection) |
 | **Keybinds** | Extra shortcuts, listed below. They only use key combinations upstream leaves free. |
 | **hyprland-plus** | The compositor is [hyprland-plus](https://github.com/trail-b1az3r/hyprland-plus): Hyprland 0.57.0 with mini windows, superposition windows, plustile windows and a drag fix. [More below.](#hyprland-plus) |
 
@@ -1121,6 +1122,23 @@ qs -c ii ipc call calendarEvents open ""       # the calendar, on today
 For a computer that serves something: **Settings > Halcyon > Server mode > Start server mode** (or `halcyon server
 on`). Until you stop it, nothing suspends (idle, lid, suspend key, or asked for by hand) and the screen never locks
 or blanks by itself. It stays on after a restart. It is a `systemd-inhibit` lock, so `systemd-inhibit --list` shows it.
+
+## Protection
+
+`sudo halcyon protection` turns on a blocker for AI-made images and nudity, and the same command turns it off. While
+it is on, the aiblock Hyprland plugin covers those images in every window with a solid colour taken from around
+them. Discord and Hugging Face are never scanned. The first time, the plugin is built for your Hyprland, and its
+helper installs NudeNet, PyTorch (CPU) and an AI-image detector into `~/.local/share/aiblock` (a few minutes). A
+Firefox extension that does the same inside pages is built next to it.
+
+```sh
+sudo halcyon protection          # on if it is off, off if it is on
+halcyon protection status        # what is on, built and running
+```
+
+The choice is in `/etc/halcyon/protection`, so only root can change it. `./setup install` puts `halcyon` in
+`/usr/local/bin` so `sudo` finds it (`halcyon protection install` on an older install). Settings, the Firefox
+extension and what it can't do: [docs/halcyon/protection.md](docs/halcyon/protection.md).
 
 ## Keybinds
 
