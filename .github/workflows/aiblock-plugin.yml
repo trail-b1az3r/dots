@@ -28,5 +28,5 @@ jobs:
         run: |
           export PKG_CONFIG_PATH=/usr/local/share/pkgconfig:/usr/local/lib/pkgconfig
           pkg-config --modversion hyprland
-          make -C .config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
-          ls -la .config/hypr/hyprland/halcyon/aiblock/hyprland-plugin/*.so
+          make -C dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          ls -la dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin/*.so
