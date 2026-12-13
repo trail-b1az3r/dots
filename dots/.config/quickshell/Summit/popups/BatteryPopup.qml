@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.common
@@ -33,6 +34,23 @@ PopupWindow {
     readonly property string detail: full ? "Fully charged"
         : charging ? (duration(battery?.timeToFull) !== "" ? `Charging · ${duration(battery.timeToFull)} to full` : "Charging")
         : (duration(battery?.timeToEmpty) !== "" ? `On battery · ${duration(battery.timeToEmpty)} left` : "On battery")
+
+    // A click anywhere else closes it. The click that lands on the bar button that opened it closes it too, rather
+    // than opening it again: toggle() ignores a toggle right after the grab let go.
+    property double closedAt: 0
+    function toggle() {
+        if (!root.visible && Date.now() - root.closedAt < 350)
+            return;
+        root.visible = !root.visible;
+    }
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.visible
+        onCleared: {
+            root.closedAt = Date.now();
+            root.visible = false;
+        }
+    }
 
     onVisibleChanged: {
         if (!visible)

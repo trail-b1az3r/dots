@@ -17,28 +17,52 @@ Singleton {
     readonly property var c: data.colors ?? ({})
 
     // Colours ----------------------------------------------------------------------------------------------------
-    readonly property color background: c.background ?? "#0B1322"
-    readonly property color surface: c.surface ?? "#101A2C"
-    readonly property color surfaceHigh: c.surface_high ?? "#18243A"
-    readonly property color text: c.text ?? "#E8EDF6"
-    readonly property color muted: c.muted ?? "#93A0B6"
+    // The theme's own colours. Summit shows them as they are with "follow": "theme" in your colours; by default
+    // ("wallpaper") it takes their lightness and gives them the hue of the wallpaper and the focused app (common/Tone.qml),
+    // only as strongly as those are colourful: a grey wallpaper gives grey panes, not the theme's navy.
+    readonly property color themeBackground: c.background ?? "#0B1322"
+    readonly property color themeSurface: c.surface ?? "#101A2C"
+    readonly property color themeSurfaceHigh: c.surface_high ?? "#18243A"
+    readonly property color themeText: c.text ?? "#E8EDF6"
+    readonly property color themeMuted: c.muted ?? "#93A0B6"
+    readonly property color themeAccent: c.accent ?? "#9CC0FF"
+
+    readonly property string follow: prefsColors.follow === "theme" ? "theme" : "wallpaper"
+    readonly property bool followsTone: follow === "wallpaper" && Tone.ready
+    // The tone's hue at the given saturation (scaled by how colourful the tone is) and the colour's own lightness.
+    function toned(colour, saturation) {
+        return Qt.hsla(Tone.hue, Math.min(1, saturation * Tone.strength), colour.hslLightness, 1);
+    }
+
+    readonly property color background: followsTone ? toned(themeBackground, 0.35) : themeBackground
+    readonly property color surface: followsTone ? toned(themeSurface, 0.35) : themeSurface
+    readonly property color surfaceHigh: followsTone ? toned(themeSurfaceHigh, 0.35) : themeSurfaceHigh
+    readonly property color text: followsTone ? toned(themeText, 0.12) : themeText
+    readonly property color muted: followsTone ? toned(themeMuted, 0.18) : themeMuted
     // Your own colours (Settings > Summit > Colours, ~/.config/halcyon/summit.json "colors") over the theme's: an
     // accent, and the glass's strength and tone. An accent of yours gets its text colour worked out to read on it.
     readonly property bool ownAccent: /^#[0-9a-fA-F]{6}$/.test(prefsColors.accent ?? "")
-    readonly property color accent: ownAccent ? prefsColors.accent : (c.accent ?? "#9CC0FF")
-    readonly property color accentText: ownAccent ? (luminance(accent) > 0.55 ? "#101418" : "#FFFFFF") : (c.accent_text ?? "#0B1A33")
+    // Following the wallpaper, the accent is its hue, as strong as the wallpaper is colourful (a grey one gives a light
+    // grey accent) and as light as the theme's accent, so text on it reads the same.
+    readonly property color accent: ownAccent ? prefsColors.accent
+        : followsTone ? Qt.hsla(Tone.hue, 0.7 * Math.sqrt(Tone.strength), Math.max(0.62, themeAccent.hslLightness), 1)
+        : themeAccent
+    readonly property color accentText: ownAccent || followsTone ? (luminance(accent) > 0.55 ? "#101418" : "#FFFFFF")
+        : (c.accent_text ?? "#0B1A33")
     readonly property color warm: c.warm ?? "#E8C79A"
     readonly property color outline: c.outline ?? "#FFFFFF"
     // Frosted glass: how much of the surface colour tints the blurred wallpaper behind the bars, menus and popups.
     readonly property real glassTint: (prefsColors.glass_tint ?? -1) >= 0 ? prefsColors.glass_tint : (data.glass_tint ?? data.bar_opacity ?? 0.42)
     readonly property real barOpacity: glassTint
 
-    // The frost's own colour. "neutral" (the default): the theme's surface with its hue taken out, as light or dark as
-    // it is (glass tinted with the surface itself took on the theme's colour: HyperNeo v2's navy turned every pane
-    // blue). "theme": the surface as it is. "accent": the surface's lightness in the accent's hue.
+    // The frost's own colour. "neutral" (the default): the surface's lightness with no hue (glass tinted with the theme's
+    // surface took on its colour: HyperNeo v2's navy turned every pane blue). Following the wallpaper, neutral frost
+    // takes a faint touch of its hue, so the panes sit with what is behind them. "theme": the theme's surface as it is.
+    // "accent": the surface's lightness in the accent's hue.
     readonly property string glassTone: prefsColors.glass_tone ?? "neutral"
-    readonly property color glass: glassTone === "theme" ? surface
+    readonly property color glass: glassTone === "theme" ? themeSurface
         : glassTone === "accent" ? Qt.hsla(accent.hslHue, Math.min(0.45, accent.hslSaturation), surface.hslLightness, 1)
+        : followsTone ? toned(themeSurface, 0.2)
         : Qt.hsla(0, 0, surface.hslLightness, 1)
 
     function luminance(colour) {

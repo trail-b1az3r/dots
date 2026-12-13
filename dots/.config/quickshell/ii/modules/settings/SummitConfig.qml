@@ -231,6 +231,19 @@ ContentPage {
         }
 
         ContentSubsection {
+            title: Translation.tr("Colours follow")
+            tooltip: Translation.tr("The wallpaper and apps (the default): Summit keeps the theme's light and dark, and takes its hue from the wallpaper and the app you are in, as strongly as they are colourful. The theme: the theme's colours as they are.")
+            ConfigSelectionArray {
+                currentValue: page.get("colors.follow", "wallpaper")
+                onSelected: newValue => page.setColour("follow", newValue)
+                options: [
+                    { displayName: Translation.tr("Wallpaper and apps"), icon: "wallpaper", value: "wallpaper" },
+                    { displayName: Translation.tr("The theme"), icon: "palette", value: "theme" }
+                ]
+            }
+        }
+
+        ContentSubsection {
             title: Translation.tr("Glass")
             tooltip: Translation.tr("The frost on the bar, the dock, the menus and popups: neutral (the theme's lightness, no colour; the default), the theme's surface colour, or tinted with the accent. Stronger frost hides more of the wallpaper behind it.")
             ConfigSelectionArray {

@@ -10,7 +10,9 @@ Rectangle {
     property color tint: Theme.text
     signal clicked
     signal rightClicked
+    // One per notch of a mouse wheel, or per notch's worth of a touchpad or smooth wheel (sideways too): +120 up, -120 down.
     signal scrolled(int delta)
+    property real wheelRest: 0
 
     implicitWidth: Math.max(implicitHeight, content.implicitWidth + 18)
     implicitHeight: Theme.barHeight - 10
@@ -50,6 +52,18 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => mouse.button === Qt.RightButton ? root.rightClicked() : root.clicked()
-        onWheel: wheel => root.scrolled(wheel.angleDelta.y)
+        onWheel: wheel => {
+            // Smooth wheels and touchpads send many small steps (and a sideways swipe has no y at all): add them up and
+            // step once per notch's worth, instead of 5% for every event, or down for a sideways one.
+            const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x !== 0 ? -wheel.angleDelta.x
+                : wheel.pixelDelta.y * 4;
+            root.wheelRest += d;
+            while (Math.abs(root.wheelRest) >= 120) {
+                const step = root.wheelRest > 0 ? 120 : -120;
+                root.wheelRest -= step;
+                root.scrolled(step);
+            }
+            wheel.accepted = true;
+        }
     }
 }

@@ -61,7 +61,7 @@ PanelWindow {
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.gap + centre.offset }
         Clock {
             id: clock
-            onToggled: calendar.visible = !calendar.visible
+            onToggled: calendar.toggle()
         }
         WeatherChip {}
     }
@@ -73,7 +73,7 @@ PanelWindow {
         Tray { anchors.verticalCenter: parent.verticalCenter }
         Status {
             anchors.verticalCenter: parent.verticalCenter
-            onBatteryClicked: batteryPopup.visible = !batteryPopup.visible
+            onBatteryClicked: batteryPopup.toggle()
         }
         // The side menu, with how many notifications wait in it.
         BarButton {

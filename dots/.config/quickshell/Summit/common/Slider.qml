@@ -121,9 +121,22 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPressed: mouse => root.setFrom(mouse.x)
         onPositionChanged: mouse => { if (pressed) root.setFrom(mouse.x); }
+        // 5% a notch; smooth wheels and touchpads add up to a notch first (see BarButton).
+        property real wheelRest: 0
         onWheel: wheel => {
-            root.moved(Math.max(0, Math.min(1, root.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))));
+            const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x !== 0 ? -wheel.angleDelta.x
+                : wheel.pixelDelta.y * 4;
+            wheelRest += d;
+            let v = root.value;
+            while (Math.abs(wheelRest) >= 120) {
+                const step = wheelRest > 0 ? 120 : -120;
+                wheelRest -= step;
+                v += step > 0 ? 0.05 : -0.05;
+            }
+            if (v !== root.value)
+                root.moved(Math.max(0, Math.min(1, v)));
             bubbleTimer.restart();
+            wheel.accepted = true;
         }
     }
 }

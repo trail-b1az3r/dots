@@ -340,8 +340,13 @@ other two shells' units.
   colour picker and a screenshot); the notifications; and the calendar, your to-do list (the same one as the Halcyon
   shell's) and a focus timer. Wi-Fi (join a network, with its password), Bluetooth (pair and connect) and sound (the
   output, the input and each app's volume) open pages of their own from their tiles' arrows or a right click. It
-  opens from the bar, or by pushing the pointer against the right edge of the rightmost screen for a moment (never
-  over a fullscreen window); a click outside or Esc closes it. Game mode turns off animations, blur, shadows, gaps
+  opens from the bar, or by pushing the pointer against the right edge of the rightmost screen beside the top bar
+  (between the top of the screen and the bottom of the bar) for a moment (never over a fullscreen window); a click
+  outside or Esc closes it. The calendar, battery and brightness popups close with a click outside too, and
+  the bar's brightness and volume buttons and every slider change with the scroll wheel or a two-finger swipe, one
+  step a notch. Summit's colours follow the wallpaper and the app you are in (Settings > Summit > Colours follow):
+  the theme's light and dark in their hue, only as strongly as they are colourful, so a grey wallpaper gives grey
+  panes instead of the theme's blue. Choose "The theme" for the theme's colours as they are. Game mode turns off animations, blur, shadows, gaps
   and rounding and allows tearing (`halcyon/gamemode.lua`, while `~/.local/state/halcyon/gamemode.json` exists).
 - **Notifications**: Summit is the notification server while it runs. New ones show in the top right corner, and
   all of them wait in the side menu until dismissed. An **important** one opens under the clock instead: a small
