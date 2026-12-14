@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -48,6 +49,8 @@ LOG = STATE_HOME / "halcyon/protection.log"
 NATIVE_HOSTS = HOME / ".mozilla/native-messaging-hosts"
 NATIVE_MANIFEST = NATIVE_HOSTS / "aiblock.json"
 EXTENSION_ID = "aiblock@blazeindustries.local"
+SYSTEM_PKGCONFIG = [Path(p) for p in ("/usr/share/pkgconfig", "/usr/lib/pkgconfig", "/usr/lib64/pkgconfig",
+                                       "/usr/local/share/pkgconfig", "/usr/local/lib/pkgconfig", "/usr/local/lib64/pkgconfig")]
 USAGE = "usage: sudo halcyon protection [on|off] | halcyon protection status [--json] | apply | install"
 
 
@@ -213,13 +216,66 @@ def plugin_current() -> bool:
         return False
 
 
+def running_hyprland() -> tuple[str, str]:
+    """(x.y.z, commit) of the Hyprland in this session, or empty strings when hyprctl can't say."""
+    try:
+        info = json.loads(hyprctl("version", json_out=True).stdout or "{}")
+    except ValueError:
+        return "", ""
+    found = re.search(r"\d+\.\d+\.\d+", str(info.get("tag", "")))
+    return (found.group(0) if found else ""), str(info.get("commit", ""))
+
+
+def header_dirs() -> list[Path]:
+    """pkg-config dirs that may hold a hyprland.pc. The installed Hyprland (Hyprland Plus from the AUR goes to /usr,
+    a hand install to /usr/local) comes before hyprpm's headersRoot, which keeps whatever Hyprland hyprpm last fetched."""
+    env = [Path(p) for p in os.environ.get("PKG_CONFIG_PATH", "").split(":") if p]
+    out: list[Path] = []
+    for d in [*env, *SYSTEM_PKGCONFIG, DATA / "hyprpm/headersRoot/share/pkgconfig"]:
+        if (d / "hyprland.pc").is_file() and d not in out:
+            out.append(d)
+    return out
+
+
+def headers_info(pc_dir: Path) -> tuple[str, str]:
+    """(version, commit) of the Hyprland headers that pc_dir/hyprland.pc points at."""
+    version, include = "", None
+    for line in (pc_dir / "hyprland.pc").read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("prefix="):
+            include = Path(line.split("=", 1)[1].strip())
+        elif line.startswith("Version:"):
+            version = line.split(":", 1)[1].strip()
+    commit = ""
+    try:
+        found = re.search(r'GIT_COMMIT_HASH\s+"([0-9a-f]*)"', (include / "hyprland/src/version.h").read_text(encoding="utf-8"))
+        commit = found.group(1) if found else ""
+    except (OSError, TypeError):
+        pass
+    return version, commit
+
+
+def pick_headers() -> Path | None:
+    """The hyprland.pc dir whose headers match the running Hyprland: same commit first, then same x.y.z, then the
+    first in header_dirs() order. Only one set is ever used, because headers from two versions don't build together."""
+    running_version, running_commit = running_hyprland()
+    best, best_score = None, -1
+    for d in header_dirs():
+        version, commit = headers_info(d)
+        if running_commit and commit and running_commit[:12] == commit[:12]:
+            score = 2
+        elif running_version and version == running_version:
+            score = 1
+        else:
+            score = 0
+        if score > best_score:
+            best, best_score = d, score
+    return best
+
+
 def pkg_config_path() -> str:
-    """hyprland-plus installs into /usr/local; hyprpm keeps the running Hyprland's headers in its headersRoot."""
-    extra = [DATA / "hyprpm/headersRoot/share/pkgconfig", Path("/usr/local/share/pkgconfig"),
-             Path("/usr/local/lib/pkgconfig"), Path("/usr/local/lib64/pkgconfig")]
-    paths = [str(p) for p in extra if p.is_dir()]
-    if os.environ.get("PKG_CONFIG_PATH"):
-        paths.append(os.environ["PKG_CONFIG_PATH"])
+    chosen = pick_headers()
+    paths = [str(chosen)] if chosen else []
+    paths += [p for p in os.environ.get("PKG_CONFIG_PATH", "").split(":") if p and p not in paths]
     return ":".join(paths)
 
 
@@ -233,8 +289,9 @@ def build_plugin() -> bool:
     shutil.rmtree(build, ignore_errors=True)
     shutil.copytree(SOURCE / "hyprland-plugin", build)
     print("building the aiblock plugin for this Hyprland (once, and again after Hyprland updates)…")
+    headers = [run(["pkg-config", flag, "hyprland"], env=env).stdout.strip() for flag in ("--modversion", "--variable=prefix")]
     done = run(["make", "-C", str(build), "all"], timeout=900, env=env)
-    log(f"== build {wanted_stamp()}\n{done.stdout}{done.stderr}")
+    log(f"== build {wanted_stamp()} with Hyprland headers {' '.join(headers)}\n{done.stdout}{done.stderr}")
     if done.returncode != 0:
         print(f"the aiblock plugin did not build; the compiler's output is in {LOG}", file=sys.stderr)
         return False

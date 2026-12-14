@@ -65,6 +65,7 @@ touch "$2/aiblock.so"
             unittest.mock.patch.object(protection, "ROOT_LAUNCHER", self.root / "usr/local/bin/halcyon"),
             unittest.mock.patch.object(protection, "ROOT_COPY", self.root / "usr/local/lib/halcyon/halcyon_protection.py"),
             unittest.mock.patch.object(protection, "notify", lambda *a: None),
+            unittest.mock.patch.object(protection, "SYSTEM_PKGCONFIG", [self.root / "usr/share/pkgconfig"]),
         ]
         for patcher in patches:
             patcher.start()
@@ -151,6 +152,30 @@ touch "$2/aiblock.so"
         self.log.unlink()
         protection.apply(quiet=True)
         self.assertFalse([c for c in self.calls() if c.startswith("make") or c == "hyprctl reload"])
+
+    def headers(self, pc_dir, include, version, commit):
+        pc_dir.mkdir(parents=True, exist_ok=True)
+        (pc_dir / "hyprland.pc").write_text(f"prefix={include}\n\nName: Hyprland\nVersion: {version}\n")
+        (include / "hyprland/src").mkdir(parents=True, exist_ok=True)
+        (include / "hyprland/src/version.h").write_text(f'#pragma once\n#define GIT_COMMIT_HASH    "{commit}"\n')
+        return pc_dir
+
+    def test_headers_of_the_running_hyprland_win_over_a_stale_hyprpm_copy(self):
+        stale = self.headers(self.data / "hyprpm/headersRoot/share/pkgconfig", self.data / "hyprpm/headersRoot/include", "0.56.0", "0ld")
+        system = self.headers(self.root / "usr/share/pkgconfig", self.root / "usr/include", "0.57.0", "abc123")
+        with unittest.mock.patch.dict(os.environ, {"PKG_CONFIG_PATH": str(stale)}):
+            self.assertEqual(protection.pick_headers(), system)
+            self.assertEqual(protection.pkg_config_path().split(":")[0], str(system))
+
+    def test_hyprpm_headers_used_when_they_are_the_running_build(self):
+        hyprpm = self.headers(self.data / "hyprpm/headersRoot/share/pkgconfig", self.data / "hyprpm/headersRoot/include", "0.57.0", "abc123")
+        self.headers(self.root / "usr/share/pkgconfig", self.root / "usr/include", "0.56.0", "0ld")
+        self.assertEqual(protection.pick_headers(), hyprpm)
+
+    def test_installed_headers_first_when_none_match(self):
+        system = self.headers(self.root / "usr/share/pkgconfig", self.root / "usr/include", "0.58.0", "new")
+        self.headers(self.data / "hyprpm/headersRoot/share/pkgconfig", self.data / "hyprpm/headersRoot/include", "0.56.0", "0ld")
+        self.assertEqual(protection.pick_headers(), system)
 
     def test_a_hyprland_update_rebuilds(self):
         self.state.parent.mkdir(parents=True)

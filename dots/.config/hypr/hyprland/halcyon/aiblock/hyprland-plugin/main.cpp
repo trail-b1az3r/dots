@@ -3,6 +3,12 @@
 // Written against Hyprland 0.57 (plugin API "0.2"). Rebuild for each Hyprland update.
 #define WLR_USE_UNSTABLE
 
+// Hyprland 0.57 moved hyprctl commands to IPC::Socket1. Older headers, or two Hyprland versions' headers mixed
+// together (a stale ~/.local/share/hyprpm/headersRoot in front of the installed ones), fail below with a clear message.
+#if !__has_include(<hyprland/src/ipc/s1/S1.hpp>)
+#error "aiblock needs Hyprland 0.57 or newer: these Hyprland headers are older. Build against the headers of the Hyprland you run."
+#endif
+#include <hyprland/src/ipc/s1/S1.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
@@ -28,6 +34,12 @@
 #include <vector>
 
 inline HANDLE PHANDLE = nullptr;
+
+template <typename C>
+concept CRegistersS1Command = requires(HANDLE h, C c) { HyprlandAPI::registerHyprCtlCommand(h, c); };
+static_assert(CRegistersS1Command<IPC::Socket1::SCommand>,
+              "aiblock: PluginAPI.hpp is from a Hyprland older than 0.57 while other headers are newer, so two Hyprland versions' headers are mixed "
+              "(usually a stale ~/.local/share/hyprpm/headersRoot). Build against only the headers of the Hyprland you run.");
 
 struct SCover {
     uintptr_t  window = 0; // 0 = global layout coordinates
