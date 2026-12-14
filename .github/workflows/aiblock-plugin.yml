@@ -16,9 +16,9 @@ jobs:
           - name: Hyprland Plus main
             repo: https://github.com/trail-b1az3r/hyprland-plus
             ref: main
-          - name: Hyprland main
+          - name: Hyprland 0.57.2
             repo: https://github.com/hyprwm/Hyprland
-            ref: main
+            ref: v0.57.2
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +50,9 @@ jobs:
           root=/tmp/headersRoot
           mkdir -p $root/include/hyprland $root/share/pkgconfig
           (cd /tmp/old && find src -type f \( -name '*.hpp' -o -name '*.h' -o -name '*.inc' \) -print0 | cpio --quiet -0dump $root/include/hyprland)
+          # hyprpm's copy has its own generated files; the installed ones stand in for them here
+          cp /usr/include/hyprland/src/version.h $root/include/hyprland/src/version.h
+          cp -r /usr/include/hyprland/protocols $root/include/hyprland/
           printf 'prefix=%s/include\nName: Hyprland\nDescription: stale\nVersion: 0.56.0\nCflags: -I${prefix} -I${prefix}/hyprland/protocols -I${prefix}/hyprland -I${prefix}/hyprland/src\n' $root > $root/share/pkgconfig/hyprland.pc
           cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
           make clean
