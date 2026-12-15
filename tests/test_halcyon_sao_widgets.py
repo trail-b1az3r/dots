@@ -4,7 +4,7 @@ progress line, a clock of its own and a revolver that is only its ring. Run: pyt
 import unittest
 from pathlib import Path
 
-W = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/ii/modules/ii/background/widgets"
+W = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/Hal/modules/ii/background/widgets"
 STYLES = (W / "revolver/RevolverStyles.js").read_text()
 PLATE = (W / "ThemedPlate.qml").read_text()
 GAUGE = (W / "ThemedGauge.qml").read_text()

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/ii"
+II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/Hal"
 NETWORK = (II / "services/Network.qml").read_text()
 DIALOG = (II / "modules/ii/sidebarRight/wifiNetworks/WifiDialog.qml").read_text()
 ITEM = (II / "modules/ii/sidebarRight/wifiNetworks/WifiNetworkItem.qml").read_text()

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../dots/.config/quickshell/ii/modules/ii/background/widgets/clock"
+import "../../dots/.config/quickshell/Hal/modules/ii/background/widgets/clock"
 
 // The themes' own clock faces (After ICEY, Manga Ink and Dark, Silence): where their hands point, and each draws.
 Item {

@@ -21,8 +21,8 @@ patterns:
       name: "HALCYON_FASTFETCH_LOGO_OVERRIDE"
       value: "1"
   # Always install these files
-  - from: "dots/.config/quickshell/ii"
-    to: "$XDG_CONFIG_HOME/quickshell/ii"
+  - from: "dots/.config/quickshell/Hal"
+    to: "$XDG_CONFIG_HOME/quickshell/Hal"
     mode: "sync"
   # Summit, the HyperNeo v2 theme's shell (halcyon/desktop-shell)
   - from: "dots/.config/quickshell/Summit"

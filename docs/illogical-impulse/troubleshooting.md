@@ -21,7 +21,7 @@ git stash && git pull  # Upgrade the git repo
 
 Firstly run it in a terminal to get the logs.
 ```bash
-pkill qs; qs -c ii
+pkill qs; qs -c Hal
 ```
 Read through it a bit. usually the relevant error message is near the bottom. Consult one of the below cases.
 
@@ -81,7 +81,7 @@ While [@end-4](https://github.com/end-4) is most active on Discord (@end_4), Git
 ## Common misc issues
 ## Themes don't look right
 
-Switch a wallpaper by pressing `Super+Ctrl+T` and choosing a picture in prompted window. If it doesn't work, run `~/.config/quickshell/ii/scripts/switchwall.sh` in a terminal, follow the same procedure, see the logs and figure out the problem yourself or send it in an issue/discussion 
+Switch a wallpaper by pressing `Super+Ctrl+T` and choosing a picture in prompted window. If it doesn't work, run `~/.config/quickshell/Hal/scripts/switchwall.sh` in a terminal, follow the same procedure, see the logs and figure out the problem yourself or send it in an issue/discussion 
 
 ## Icon of some application missing in dock/overview
 

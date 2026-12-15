@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the Halcyon Glass cursor theme is complete and well formed.
+"""Check the Halcyon cursor theme is complete and well formed.
 
 XCursor: every file in cursors/ (aliases are symlinks) must parse: header,
 table of contents, and image chunks whose sizes and hotspots add up.
@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-THEME_DIR = ROOT / "dots/.local/share/icons/Halcyon-Glass"
+THEME_DIR = ROOT / "dots/.local/share/icons/Halcyon-Cursors"
 TOOL = ROOT / "dots/.config/hypr/hyprland/halcyon/halcyon-theme"
 ESSENTIAL = ["default", "left_ptr", "pointer", "hand2", "text", "xterm", "wait", "watch", "progress",
              "not-allowed", "grab", "grabbing", "ns-resize", "ew-resize", "nwse-resize", "nesw-resize",

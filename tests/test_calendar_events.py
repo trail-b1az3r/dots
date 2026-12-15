@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-QS = ROOT / "dots/.config/quickshell/ii"
+QS = ROOT / "dots/.config/quickshell/Hal"
 EVENTS_JS = QS / "services/calendar_events.js"
 NODE = shutil.which("node")
 

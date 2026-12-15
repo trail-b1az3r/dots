@@ -9,8 +9,6 @@ style, animations, wallpaper and, for some, shell layout and effects:
 | **Default** | `default` | illogical-impulse as it comes: Material You colours from your own wallpaper (which stays), upstream's window style and animations, the shell without Halcyon's theme dressing or transparency. Unlike `halcyon theme off`, it is a theme you can pick, schedule and switch back to. |
 | **HyperNeo** | `hyperneo` | macOS-style, in ember on near-black. A menu bar and a dock, squircle windows with soft shadows, springy animations, rounded screen corners. Flat smoked panels and one accent: no neon edges or glows, and the windows' 1 px border is the only outline on screen. |
 | **Star Rail** | `hsr` | Astral gold and lavender on deep-space navy, over a golden rail curving through a nebula. Can show the current banner character. |
-| **Shattered Glass** | `shattered-glass` | Liquid glass: a glass lens follows the pointer, clicks crack the screen, windows turn to frosted glass. Ice blue and prism violet, sharp corners. |
-| **Fractured Glass** | `fractured-glass` | Refraction only, like Apple's Liquid Glass: a squircle glass lens follows the pointer and bends what's behind its rim. No ripples or cracks. Soft blue, lavender and pink over calm fragments of thick glass. |
 | **Liquid Glass** | `liquid-glass` | A different desktop shell: [MacShell](https://github.com/0-ss/MacShell) (by 0-ss, MIT, bundled) runs in place of the Halcyon shell, with a macOS Tahoe style menu bar, Dock, Control Center, Spotlight, notifications and desktop widgets in real-time Liquid Glass that refracts the wallpaper, and MacLock as the lock screen. Super+Space Spotlight, Super+V clipboard, Alt+Tab switcher, Super+Alt+I its Settings, Ctrl+Alt+W wallpapers, Super+Shift+T its theme picker, to go back. Over an original wallpaper of light ribbons. |
 | **HyperNeo v2** | `hyperneo-v2` | Clean and quiet: Summit, a shell of its own, runs in place of the Halcyon shell. One slim top bar in three floating pills (the menu and workspaces, the clock and the weather, the tray and status), a dock at the bottom, and its own menus for apps, documents, windows, the clipboard and power. The weather is where you are, found from nearby Wi-Fi. Over the Tetons at noon (Carol M. Highsmith, public domain). |
 | **Neumorph** | `neumorph` | Soft clay, light: the bar floats as islands, and the dock, the bar's pills, the clock and the cards are pressed out of one pale page in its own colour, lit from the top left (a light shadow towards the light, a dark one away from it). Slate text in Open Runde, one blue for what is on, its own icon pack, over an original wallpaper of soft shapes raised from and sunk into the same surface. |
@@ -21,7 +19,7 @@ style, animations, wallpaper and, for some, shell layout and effects:
 
 ![HyperNeo, Star Rail, Shattered Glass and Fractured Glass, each with its wallpaper, its revolver, and Firefox in its colours](../assets/preview-themes.jpg)
 
-<sub>Top: HyperNeo, Star Rail. Bottom: Shattered Glass, Fractured Glass. Rendered from the repository: each theme's
+<sub>Top: HyperNeo, Star Rail. Bottom: the Shattered Glass and Fractured Glass templates. Rendered from the repository: each theme's
 wallpaper, its revolver drawn by the shell's own QML, and a real Firefox wearing the theme.</sub>
 
 Pick one in **Settings > Halcyon**, with **`Ctrl + Super + Shift + T`**,
@@ -29,7 +27,7 @@ or from a terminal:
 
 ```sh
 halcyon list
-halcyon apply shattered-glass
+halcyon apply hyperneo
 halcyon off        # back to wallpaper colours
 halcyon help       # everything else
 ```
@@ -54,8 +52,8 @@ A theme recolours everything, not just the bar:
   seed colour through upstream's own pipeline.
 - **Windows:** gaps, corners, borders, blur, shadows and animations.
 - **Shell layout:** some themes change shell settings too. HyperNeo turns
-  on the dock and restyles the bar, and Shattered Glass makes panels more
-  see-through. These are put back when you leave the theme, except any
+  on the dock and restyles the bar, and Neumorph floats the bar as
+  islands. These are put back when you leave the theme, except any
   you changed yourself in the meantime.
 
 Picking another wallpaper leaves the theme, and colours follow the new
@@ -155,7 +153,13 @@ same shapes. Drag the drum to spin it: a flick fires the game under the hammer, 
 
 ![The clock face and weather card in each theme](../assets/widget-plates.jpg)
 
-**Shattered Glass at `full`** runs a screen shader
+**Glass, from the templates.** Shattered Glass and Fractured Glass are no longer themes of their own, but
+everything they did is still here: make a theme of your own from one (`halcyon custom new --from shattered-glass`
+or `--from fractured-glass`; `halcyon custom templates` lists them), and it keeps their palette, wallpaper,
+windows of frosted glass, icon pack, revolver and screen shader, which you can then change. Someone who had one
+applied keeps it working until they pick another.
+
+**Shattered Glass's shader, at `full`,** runs a screen shader
 (`themes/shaders/shattered-glass.frag`) that treats the screen as a
 pane of glass:
 
@@ -175,7 +179,7 @@ compile-checked and rendered offline, but not yet tried on a real
 display. If the lens looks mirrored vertically,
 `halcyon effects flip` fixes it.
 
-**Fractured Glass at `full`** runs `themes/shaders/liquid-glass.frag`: a
+**Fractured Glass's shader, at `full`,** runs `themes/shaders/liquid-glass.frag`: a
 lens shaped and lit like Apple's Liquid Glass controls. It is a squircle,
 with an almost untouched middle and a rounded bezel that bends light more
 and more towards the edge, so content wraps around the rim. The rim
@@ -186,7 +190,7 @@ size come from Settings > Halcyon > Glass, like Shattered Glass; the
 ripple and edge-fringe switches don't apply to it.
 
 **Native glass.** Hyprland's development version, which comes after
-0.56, adds built-in glass blur materials. When yours has them, HyperNeo and Shattered Glass switch to
+0.56, adds built-in glass blur materials. When yours has them, HyperNeo and the glass themes switch to
 the `acrylic` material automatically, which gives a curved, refracting
 glass edge like macOS's Liquid Glass. On 0.56 they use tuned regular
 blur instead.
@@ -205,9 +209,11 @@ lean into the direction of travel.
 
 ### Cursor
 
-Halcyon has its own cursor, **Halcyon Glass**. It matches the glass
-themes: a dark glass body, a white outline, a blue-to-lavender glint
-inside the rim, and a soft shadow. There are 24 shapes (arrow, hand,
+Halcyon has its own cursor, **Halcyon Cursors** (in Halcyon and in
+Summit). It is plain on purpose: a dark ink body, a crisp white outline
+and a soft shadow, with one accent colour, the blue arc of the busy
+spinner. The hands are drawn as hands, with creases where the fingers
+meet. There are 24 shapes (arrow, hand,
 text, resize arrows, grab, zoom, and more), with an animated spinner for
 busy and progress, covering 117 cursor names in all. It ships in both
 formats: XCursor for X11/XWayland and GTK apps, and hyprcursor for
@@ -222,7 +228,7 @@ halcyon cursor size 32
 ```
 
 Every shape is drawn from scratch in `scripts/make-cursors.py`, which
-rebuilds the theme into `dots/.local/share/icons/Halcyon-Glass`
+rebuilds the theme into `dots/.local/share/icons/Halcyon-Cursors`
 (it needs cairosvg and Pillow).
 
 ### Banners (Star Rail)
@@ -449,7 +455,7 @@ Symbols and Summit Sans for every user.
 
 ![Neumorph: the bar as islands, a clock and a card pressed out of the page, and the dock](../assets/neumorph-preview.jpg)
 
-Neumorph's surfaces are one shader (`quickshell/ii/modules/common/neu`, `Neu.qml`): a shape pressed out of the page
+Neumorph's surfaces are one shader (`quickshell/Hal/modules/common/neu`, `Neu.qml`): a shape pressed out of the page
 (raised) or into it (`inset`, which a press animates), in the page's colour, with a lit edge on the light side and
 `convex` for a domed face. The dock and the top bar use it through `DockFrame.qml` (kind `neu`), the wallpaper
 widgets through `ThemedPlate.qml` (plate `neu`), and the bar's islands through `BarGroup.qml`. The theme turns on the

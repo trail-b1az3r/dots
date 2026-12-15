@@ -111,11 +111,11 @@ class UnitFilesTest(unittest.TestCase):
 
 class SettingsTest(unittest.TestCase):
     def test_the_button_is_in_settings(self):
-        qml = (ROOT / "dots/.config/quickshell/ii/modules/settings/HalcyonConfig.qml").read_text()
+        qml = (ROOT / "dots/.config/quickshell/Hal/modules/settings/HalcyonConfig.qml").read_text()
         self.assertIn("Start server mode", qml)
         self.assertIn('[page.serverTool, turnOn ? "on" : "off"]', qml)
         self.assertIn("property bool serverMode: false",
-                      (ROOT / "dots/.config/quickshell/ii/modules/common/Config.qml").read_text())
+                      (ROOT / "dots/.config/quickshell/Hal/modules/common/Config.qml").read_text())
 
 
 if __name__ == "__main__":

@@ -100,12 +100,12 @@ class RevolverOnTest(unittest.TestCase):
         self.assertIn("appearance.transparency.enable", left, "the theme's other settings still go back")
 
     def test_on_by_default_in_the_shell(self):
-        config = (ROOT / "dots/.config/quickshell/ii/modules/common/Config.qml").read_text()
+        config = (ROOT / "dots/.config/quickshell/Hal/modules/common/Config.qml").read_text()
         block = config[config.index("property JsonObject revolver: JsonObject {"):]
         self.assertIn("property bool enable: true", block[:200])
 
     def test_both_panel_families_load_it(self):
-        qs = ROOT / "dots/.config/quickshell/ii/modules"
+        qs = ROOT / "dots/.config/quickshell/Hal/modules"
         self.assertIn("RevolverLoader {", (qs / "ii/background/Background.qml").read_text())
         self.assertIn("RevolverLoader {", (qs / "waffle/background/WaffleBackground.qml").read_text())
 

@@ -52,15 +52,15 @@ jobs:
             echo "main is still at $short, which the nightly was built from. Nothing to do."
           fi
 
-      - name: Install Lua, glslang and Pillow
+      - name: Install Lua, glslang, Pillow and fontTools
         if: env.SKIP != 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y lua5.4 glslang-tools python3-pil
+          sudo apt-get install --no-install-recommends -y lua5.4 glslang-tools python3-pil python3-fonttools
 
       - name: Shapes submodule checked out
         if: env.SKIP != 'true'
-        run: test -n "$(ls -A dots/.config/quickshell/ii/modules/common/widgets/shapes)"
+        run: test -n "$(ls -A dots/.config/quickshell/Hal/modules/common/widgets/shapes)"
 
       - name: Static checks
         if: env.SKIP != 'true'

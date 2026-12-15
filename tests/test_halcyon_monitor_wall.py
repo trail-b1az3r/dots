@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-QML = ROOT / "dots/.config/quickshell/ii/modules/ii/monitorWall/MonitorWall.qml"
+QML = ROOT / "dots/.config/quickshell/Hal/modules/ii/monitorWall/MonitorWall.qml"
 sys.path.insert(0, str(ROOT / "dots/.config/hypr/hyprland/halcyon"))
 import halcyon_plus_settings as ps  # noqa: E402
 
@@ -68,7 +68,7 @@ class SettingsTest(unittest.TestCase):
 
 class WiringTest(unittest.TestCase):
     def test_loaded_with_more_than_one_monitor(self):
-        family = (ROOT / "dots/.config/quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml").read_text()
+        family = (ROOT / "dots/.config/quickshell/Hal/panelFamilies/IllogicalImpulseFamily.qml").read_text()
         self.assertIn("component: MonitorWall {}", family)
 
 

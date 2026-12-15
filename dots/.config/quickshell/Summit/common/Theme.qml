@@ -173,6 +173,7 @@ Singleton {
 
     FileView {
         path: root.stateDir + "/summit.json"
+        printErrors: false // halcyon-theme writes it with a theme; without one the defaults stand
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

@@ -34,7 +34,7 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("effects [full|light|off|default]", "show or set how much visual effect themes use"),
         ("effects flip", "mirror pointer effects vertically, if the glass lens trails the pointer upside down"),
         ("refresh", "re-apply Settings > Halcyon to the active theme"),
-        ("cursor [on|off]", "the Halcyon Glass cursor, or upstream's"),
+        ("cursor [on|off]", "the Halcyon cursor, or upstream's"),
         ("cursor size N", "cursor size in pixels (16-96)"),
         ("placement [MODE|--list]", "where a new window opens: golden, golden-plus, golden-plus-dwindle, cursor, stacked, side-by-side or mondrian"),
         ("settings", "open the Settings app"),

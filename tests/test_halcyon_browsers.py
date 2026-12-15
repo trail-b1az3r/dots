@@ -357,7 +357,7 @@ class ChromiumTest(unittest.TestCase):
 
 class HooksTest(unittest.TestCase):
     def test_wallpaper_changes_update_the_browsers_but_theme_applies_do_it_themselves(self):
-        applycolor = (ROOT / "dots/.config/quickshell/ii/scripts/colors/applycolor.sh").read_text()
+        applycolor = (ROOT / "dots/.config/quickshell/Hal/scripts/colors/applycolor.sh").read_text()
         self.assertIn('if [ -z "$HALCYON_THEME_APPLYING" ]', applycolor)
         self.assertIn("halcyon_browsers.py\" update --quiet", applycolor)
         theme = (HALCYON / "halcyon-theme").read_text()

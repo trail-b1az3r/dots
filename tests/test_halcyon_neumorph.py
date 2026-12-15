@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "dots/.config"
 HALCYON = CONFIG / "hypr/hyprland/halcyon"
-NEU = CONFIG / "quickshell/ii/modules/common/neu"
+NEU = CONFIG / "quickshell/Hal/modules/common/neu"
 _loader = importlib.machinery.SourceFileLoader("halcyon_theme_neumorph", str(HALCYON / "halcyon-theme"))
 _spec = importlib.util.spec_from_loader("halcyon_theme_neumorph", _loader)
 theme = importlib.util.module_from_spec(_spec)
@@ -36,7 +36,7 @@ class NeumorphThemeTest(unittest.TestCase):
         self.assertIn('vertexShader: Qt.resolvedUrl("shaders/neu.vert.qsb")', source)
 
     def test_the_dock_bar_and_plates_draw_it(self):
-        modules = CONFIG / "quickshell/ii/modules/ii"
+        modules = CONFIG / "quickshell/Hal/modules/ii"
         self.assertIn('frame.kind === "neu"', (modules / "dock/DockFrame.qml").read_text())
         self.assertIn('style.plate === "neu"', (modules / "background/widgets/ThemedPlate.qml").read_text())
         self.assertIn('=== "neumorph"', (modules / "bar/BarGroup.qml").read_text())

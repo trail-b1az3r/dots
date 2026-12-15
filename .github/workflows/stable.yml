@@ -91,13 +91,13 @@ jobs:
             exit 1
           fi
 
-      - name: Install Lua, glslang and Pillow
+      - name: Install Lua, glslang, Pillow and fontTools
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y lua5.4 glslang-tools python3-pil
+          sudo apt-get install --no-install-recommends -y lua5.4 glslang-tools python3-pil python3-fonttools
 
       - name: Shapes submodule checked out
-        run: test -n "$(ls -A dots/.config/quickshell/ii/modules/common/widgets/shapes)"
+        run: test -n "$(ls -A dots/.config/quickshell/Hal/modules/common/widgets/shapes)"
 
       - name: Static checks
         run: ./scripts/validate.sh

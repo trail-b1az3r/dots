@@ -13,6 +13,7 @@ QtObject {
         }
         property QtObject halcyon: QtObject {
             property string theme: ""
+            property string look: ""
             property bool glassTheme: false
         }
         property QtObject background: QtObject {

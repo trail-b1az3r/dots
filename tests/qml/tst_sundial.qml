@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../dots/.config/quickshell/ii/modules/ii/bar"
+import "../../dots/.config/quickshell/Hal/modules/ii/bar"
 
 // The bar's sun dial: where its sun is drawn for a given time of day.
 Item {

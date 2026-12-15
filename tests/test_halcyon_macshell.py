@@ -120,8 +120,12 @@ class SetDesktopShellTest(unittest.TestCase):
 
     def test_back_to_the_halcyon_shell(self):
         theme.set_desktop_shell("MacShell", {}, None)
-        theme.set_desktop_shell("ii")
+        theme.set_desktop_shell("Hal")
         self.assertFalse(self.state.exists())
+        theme.set_desktop_shell("MacShell", {}, None)
+        theme.set_desktop_shell("ii")  # its name before 3.0
+        self.assertFalse(self.state.exists())
+        self.assertEqual(theme.current_shell(), "Hal")
 
     def test_the_running_shell_is_left_alone(self):
         with unittest.mock.patch.object(theme, "hyprland_running", return_value=True), \
@@ -155,8 +159,13 @@ class DesktopShellScriptTest(unittest.TestCase):
         return done.stdout.strip()
 
     def test_default_is_the_halcyon_shell(self):
-        self.assertEqual(self.run_script(None), "ii")
+        self.assertEqual(self.run_script(None), "Hal")
         self.assertEqual(self.run_script(None, "unit"), "halcyon-quickshell.service")
+
+    def test_the_old_name_ii_is_hal(self):
+        # The Halcyon shell's config was called ii before 3.0; a state file written then still means it.
+        self.assertEqual(self.run_script("ii"), "Hal")
+        self.assertEqual(self.run_script("ii", "unit"), "halcyon-quickshell.service")
 
     def test_macshell(self):
         self.assertEqual(self.run_script("MacShell"), "MacShell")

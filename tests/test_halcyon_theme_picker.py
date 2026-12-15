@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "dots/.config/hypr/hyprland/halcyon/halcyon-theme"
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 NODE = shutil.which("node")
 
 
@@ -65,7 +65,7 @@ class PickerDataTest(unittest.TestCase):
         qs.chmod(0o755)
         done = self.run_tool("menu")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(calls.read_text().strip(), "-c ii ipc call themePicker toggle")
+        self.assertEqual(calls.read_text().strip(), "-c Hal ipc call themePicker toggle")
 
 
 @unittest.skipUnless(NODE, "node is not installed")

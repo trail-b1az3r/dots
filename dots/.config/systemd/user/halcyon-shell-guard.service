@@ -1,0 +1,9 @@
+[Unit]
+Description=Halcyon: restart the desktop shell if it has frozen
+Documentation=file://%h/.config/hypr/hyprland/halcyon/shell-guard
+
+[Service]
+Type=oneshot
+# Asks the running Quickshell shell (Hal, Summit or MacShell) whether it still answers; one that missed twice in a
+# row is ended, and its unit's Restart=on-failure starts it again. ~/.local/state/halcyon/shell-hangs.log lists them.
+ExecStart=%h/.config/hypr/hyprland/halcyon/shell-guard watch

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../dots/.config/quickshell/ii/modules/ii/dock"
+import "../../dots/.config/quickshell/Hal/modules/ii/dock"
 
 // The dock's frame in each non-glass Halcyon theme: every kind draws, and Manga Ink's screentone stays clear of
 // the top half (where the dock's buttons are).

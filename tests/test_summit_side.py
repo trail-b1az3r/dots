@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HALCYON = ROOT / "dots/.config/hypr/hyprland/halcyon"
 SUMMIT = ROOT / "dots/.config/quickshell/Summit"
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 MODEL = ROOT / "tools/summit-importance"
 sys.path.insert(0, str(HALCYON))
 
@@ -144,7 +144,7 @@ class NotificationTests(unittest.TestCase):
         self.assertIn('import "importance.js" as Importance', notifs)
         self.assertIn("if (Prefs.doNotDisturb)", notifs)
         self.assertIn("if (!root.fullscreenInFront())", notifs)
-        self.assertIn("Component.onCompleted: Notifs.count", read("shell.qml"))
+        self.assertIn("Notifs.count;", read("shell.qml"))
 
     def test_the_banner_opens_sideways_under_the_clock_and_fades_after_three_seconds(self):
         banner = read("popups/ImportantBanner.qml")

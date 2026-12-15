@@ -58,6 +58,9 @@ import halcyon_help  # noqa: E402  (next to this script)
 import halcyon_sun  # noqa: E402
 
 THEMES_DIR = HERE / "themes"
+# Themes that are not offered any more but can be the start of your own (`custom new --from ID`): Shattered Glass and
+# Fractured Glass. Their shaders, wallpapers and icon packs stay in THEMES_DIR; one that was active keeps working.
+TEMPLATES_DIR = THEMES_DIR / "templates"
 BANNER_TOOL = HERE / "halcyon-banner"
 
 HOME = Path.home()
@@ -87,7 +90,7 @@ SHELL_CONFIG = CONFIG / "illogical-impulse/config.json"
 USER_THEMES_DIR = CONFIG / "halcyon/themes"
 # Written by the bar's Weather service, and by auto-apply itself.
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "halcyon"
-COLORS_SCRIPTS = CONFIG / "quickshell/ii/scripts/colors"
+COLORS_SCRIPTS = CONFIG / "quickshell/Hal/scripts/colors"
 SWITCHWALL = COLORS_SCRIPTS / "switchwall.sh"
 APPLYCOLOR = COLORS_SCRIPTS / "applycolor.sh"
 
@@ -172,8 +175,12 @@ def theme_ids():
     return sorted(ids)
 
 
+def template_ids():
+    return sorted(p.stem for p in TEMPLATES_DIR.glob("*.json"))
+
+
 def theme_path(theme_id):
-    for folder in (THEMES_DIR, USER_THEMES_DIR):
+    for folder in (THEMES_DIR, USER_THEMES_DIR, TEMPLATES_DIR):
         path = folder / f"{theme_id}.json"
         if path.is_file():
             return path
@@ -259,14 +266,16 @@ def validate(theme_id, theme):
         return problems
     known_top = {"name", "description", "wallpaper", "seed", "scheme", "shell", "terminal",
                  "hyprland", "effects", "shell_config", "banner", "wallpaper_invert_of", "mode", "desktop_shell",
-                 "stock"}
+                 "stock", "look"}
     for key in set(theme) - known_top:
         problems.append(f"'{key}' is not a known key")
     if "stock" in theme and not isinstance(theme["stock"], bool):
         problems.append("stock must be true or false")
+    if "look" in theme and not (isinstance(theme["look"], str) and re.fullmatch(r"[a-z0-9-]*", theme["look"])):
+        problems.append("look must be a theme id, such as shattered-glass")
     if theme.get("mode", "dark") not in ("dark", "light"):
         problems.append("mode must be dark or light")
-    if theme.get("desktop_shell", "ii") not in DESKTOP_SHELLS:
+    if shell_name(theme.get("desktop_shell")) not in DESKTOP_SHELLS:
         problems.append(f"desktop_shell must be one of {', '.join(DESKTOP_SHELLS)}")
     if not HEX.match(str(theme["seed"])):
         problems.append(f"seed {theme['seed']!r} is not #RRGGBB")
@@ -499,19 +508,19 @@ def glass_settings(config=None):
 # Themes whose windows stay as they are: no rounder corners or darker edges on floating windows.
 PLAIN_WINDOW_THEMES = ("hyperneo", "hsr")
 
-# A theme's "desktop_shell": the Halcyon shell (ii), MacShell (github.com/0-ss/MacShell, MIT, bundled in
-# ~/.config/quickshell/MacShell), a macOS Tahoe style menu bar and Dock with a real-time Liquid Glass shader, and
-# MacLock as its lock screen, or Summit (~/.config/quickshell/Summit), a clean top bar and dock with Rofi menus. One
+# A theme's "desktop_shell": the Halcyon shell (Hal; its config was called ii before 3.0, and "ii" still means it),
+# MacShell (github.com/0-ss/MacShell, MIT, bundled in ~/.config/quickshell/MacShell), a macOS Tahoe style menu bar
+# and Dock with a real-time Liquid Glass shader, and MacLock as its lock screen, or Summit (~/.config/quickshell/Summit), a clean top bar and dock with Rofi menus. One
 # runs at a time; their systemd units conflict.
 # Glass is the Halcyon shell over liquid glass (hyprland-plus's liquid blur, after MyGlass), and Noctalia is
 # Noctalia Shell v5 (github.com/noctalia-dev/noctalia, MIT; the noctalia package).
-DESKTOP_SHELLS = {"ii": "halcyon-quickshell.service", "Glass": "halcyon-quickshell.service",
+DESKTOP_SHELLS = {"Hal": "halcyon-quickshell.service", "Glass": "halcyon-quickshell.service",
                   "MacShell": "halcyon-macshell.service", "Summit": "halcyon-summit.service",
                   "Noctalia": "halcyon-noctalia.service"}
 # Which shell runs is yours to pick too (`halcyon shell NAME`, Settings > Halcyon > Desktop shell); without a choice
 # each theme brings its own. These are the names you pick by.
-SHELL_CHOICES = {"halcyon": "ii", "glass": "Glass", "summit": "Summit", "macshell": "MacShell", "noctalia": "Noctalia"}
-SHELL_LABELS = {"ii": "Halcyon", "Glass": "Halcyon Glass", "Summit": "Summit", "MacShell": "MacShell",
+SHELL_CHOICES = {"halcyon": "Hal", "glass": "Glass", "summit": "Summit", "macshell": "MacShell", "noctalia": "Noctalia"}
+SHELL_LABELS = {"Hal": "Halcyon", "Glass": "Halcyon Glass", "Summit": "Summit", "MacShell": "MacShell",
                 "Noctalia": "Noctalia"}
 MACSHELL_QS = "qs -c MacShell ipc call "
 # MacShell's keys, bound over the Halcyon shell's (which do nothing while that shell is stopped). The rest of
@@ -899,7 +908,19 @@ def shell_lua_file():
 def chosen_shell():
     """The shell you picked (`halcyon shell`), or None: the theme's."""
     choice = read_state(shell_choice_file())
+    choice = shell_name(choice) if choice else None
     return choice if choice in DESKTOP_SHELLS else None
+
+
+def shell_name(name):
+    """A desktop shell's name as halcyon-theme uses it: "ii" (the Halcyon shell's config before 3.0) and no name
+    at all both mean Hal."""
+    return "Hal" if name in (None, "", "ii") else name
+
+
+def current_shell():
+    """The desktop shell that runs now (halcyon/desktop-shell reads the same file)."""
+    return shell_name(read_state(DESKTOP_SHELL_FILE))
 
 
 def shell_lua(name):
@@ -914,13 +935,13 @@ def shell_lua(name):
 def set_desktop_shell(name, theme=None, wallpaper=None):
     """Run the desktop shell you picked, else the one a theme wants (the Halcyon shell unless it says otherwise).
     Nothing is restarted when the right one already runs."""
-    name = chosen_shell() or name
-    name = name if name in DESKTOP_SHELLS else "ii"
+    name = chosen_shell() or shell_name(name)
+    name = name if name in DESKTOP_SHELLS else "Hal"
     if name == "Noctalia" and not shutil.which("noctalia"):
         notify("Noctalia is not installed", "The Halcyon shell runs instead: sudo pacman -S noctalia")
-        name = "ii"
-    before = read_state(DESKTOP_SHELL_FILE) or "ii"
-    if name == "ii":
+        name = "Hal"
+    before = current_shell()
+    if name == "Hal":
         remove(DESKTOP_SHELL_FILE)
     else:
         write_atomic(DESKTOP_SHELL_FILE, name + "\n")
@@ -1329,6 +1350,12 @@ def theme_icons(theme_id):
     except ImportError:
         return
     pack = halcyon_icons.THEME_PACKS.get(theme_id)
+    if not pack and theme_id:
+        # A theme of your own wears the icons of the theme it was made from.
+        try:
+            pack = halcyon_icons.THEME_PACKS.get(load(theme_id).get("look", ""))
+        except ThemeError:
+            pack = None
     if pack:
         subprocess.Popen([sys.executable, str(tool), "apply", pack], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -1341,6 +1368,7 @@ def leave_theme():
     restore_shell_config()
     remove(THEME_LUA, ACTIVE_FILE, SCREEN_SHADER)
     set_shell_value("halcyon.theme", "")
+    set_shell_value("halcyon.look", "")
     set_shell_value("halcyon.glassTheme", False)
 
 
@@ -1432,7 +1460,7 @@ def custom_change(args):
     if args[0] == "delete":
         if active() == args[1]:
             leave_theme()
-            set_desktop_shell("ii")
+            set_desktop_shell("Hal")
         path.unlink()
         print(f"deleted {args[1]}")
         return 0
@@ -1627,12 +1655,16 @@ def cmd_show(args):
 
 
 def cmd_custom(args):
-    """Make your own themes. `new` copies the active theme (or Fractured Glass) to edit."""
+    """Make your own themes. `new [--from ID] [NAME]` copies a theme (the active one, else HyperNeo) to edit; ID can
+    be any theme, or a template such as shattered-glass or fractured-glass (`custom templates` lists them)."""
     if not args or args[0] == "list":
         print(json.dumps(custom_themes(), ensure_ascii=False))
         return 0
     if args[0] == "path":
         print(USER_THEMES_DIR)
+        return 0
+    if args[0] == "templates":
+        print("\n".join(template_ids()))
         return 0
     if args[0] in ("duplicate", "delete"):
         return custom_change(args)
@@ -1647,14 +1679,26 @@ def cmd_custom(args):
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return 0
     if args[0] != "new":
-        raise ThemeError("usage: halcyon-theme custom [list|new [NAME]|duplicate ID|delete ID|open ID|path]")
-    base_id = active() or "fractured-glass"
+        raise ThemeError("usage: halcyon-theme custom [list|new [--from ID] [NAME]|templates|duplicate ID|delete ID|"
+                         "open ID|path]")
+    args = list(args)
+    base_id = None
+    if "--from" in args:
+        at = args.index("--from")
+        if at + 1 >= len(args):
+            raise ThemeError("usage: halcyon-theme custom new --from ID [NAME]")
+        base_id = RENAMED.get(args[at + 1], args[at + 1])
+        del args[at:at + 2]
+    base_id = base_id or active() or "hyperneo"
     base = load(base_id)
     number = next(n for n in itertools.count(1) if not (USER_THEMES_DIR / f"custom-{n}.json").exists())
     theme_id = f"custom-{number}"
     theme = json.loads(json.dumps(base))
     theme["name"] = " ".join(args[1:]).strip() or f"Custom {number}"
     theme["description"] = f"Your own copy of {base['name']}. Edit this file to change it."
+    # It wears its base's look (the shell's widgets, the dock, the revolver, the icon pack), and is a theme, not stock.
+    theme["look"] = base.get("look") or base_id
+    theme.pop("stock", None)
     # Absolute paths, so the copy works from your own folder as well as the repository.
     theme["wallpaper"] = str(resolve_wallpaper(base))
     effects = theme.get("effects", {})
@@ -1949,9 +1993,10 @@ def cmd_apply(args):
     effects, native = write_window_style(theme_id, theme)
     write_atomic(ACTIVE_FILE, theme_id + "\n")
     set_shell_value("halcyon.theme", theme_id)
+    set_shell_value("halcyon.look", theme.get("look", ""))
     set_shell_value("halcyon.glassTheme", is_glass(theme))
     reload_hyprland()
-    set_desktop_shell(theme.get("desktop_shell", "ii"), theme, wallpaper)
+    set_desktop_shell(theme.get("desktop_shell", "Hal"), theme, wallpaper)
 
     body = theme["description"]
     if effects == "full" and theme.get("effects", {}).get("shader_trigger") == "revolver":
@@ -1983,9 +2028,10 @@ def apply_stock(theme_id, theme):
         run_switch_rules("to", theme_id)
     write_atomic(ACTIVE_FILE, theme_id + "\n")
     set_shell_value("halcyon.theme", theme_id)
+    set_shell_value("halcyon.look", theme.get("look", ""))
     set_shell_value("halcyon.glassTheme", False)
     reload_hyprland()
-    set_desktop_shell(theme.get("desktop_shell", "ii"), theme, None)
+    set_desktop_shell(theme.get("desktop_shell", "Hal"), theme, None)
     update_browsers()
     notify(f"{theme['name']} theme", theme["description"])
     print(f"applied {theme_id} (stock)")
@@ -2062,7 +2108,7 @@ def cmd_refresh(_args):
     return 0
 
 
-CURSOR_THEME = "Halcyon-Glass"
+CURSOR_THEME = "Halcyon-Cursors"
 UPSTREAM_CURSOR = "Bibata-Modern-Classic"   # what illogical-impulse ships
 
 
@@ -2164,7 +2210,7 @@ def bring_settings_here(window, active):
 
 def cmd_settings(_args):
     """Open Settings, or, when it is open already, bring that one to you: one Settings window, never two."""
-    settings_qml = CONFIG / "quickshell/ii/settings.qml"
+    settings_qml = CONFIG / "quickshell/Hal/settings.qml"
     if hyprland_running():
         window = settings_window(hyprctl_json("clients"))
         if window:
@@ -2179,8 +2225,8 @@ def cmd_settings(_args):
     except OSError:
         pass
     if not shutil.which("qs") or not settings_qml.is_file():
-        settings_failed("the Settings app (qs -p ~/.config/quickshell/ii/settings.qml) is not installed")
-        raise ThemeError("the Settings app (qs -p ~/.config/quickshell/ii/settings.qml) is not available")
+        settings_failed("the Settings app (qs -p ~/.config/quickshell/Hal/settings.qml) is not installed")
+        raise ThemeError("the Settings app (qs -p ~/.config/quickshell/Hal/settings.qml) is not available")
     write_atomic(SETTINGS_LAUNCH, f"{os.getpid()}\n")
     # What it says goes to a log, and a start that fails is said on the screen: from a key or Summit's side menu
     # there is no terminal, and a Settings that never came had nothing to show for it.
@@ -2253,7 +2299,7 @@ def cmd_detach(_args):
     if had_theme:
         reload_hyprland()
         update_browsers()  # the theme's own touches go with it
-    set_desktop_shell("ii")
+    set_desktop_shell("Hal")
     return 0
 
 
@@ -2269,7 +2315,7 @@ def cmd_off(_args):
         # current wallpaper again.
         run([str(SWITCHWALL), "--noswitch", "--color", "clear"])
     reload_hyprland()
-    set_desktop_shell("ii")
+    set_desktop_shell("Hal")
     update_browsers()
     notify("Theme off", "Colours follow the wallpaper again.")
     print("theme off")
@@ -2278,7 +2324,7 @@ def cmd_off(_args):
 
 def cmd_shell(args):
     """halcyon shell [NAME|auto|menu|--json]: the desktop shell that runs."""
-    current = read_state(DESKTOP_SHELL_FILE) or "ii"
+    current = current_shell()
     choice = chosen_shell()
     if not args or args[0] == "--json":
         installed = {name: name != "Noctalia" or bool(shutil.which("noctalia")) for name in DESKTOP_SHELLS}
@@ -2311,8 +2357,8 @@ def cmd_shell(args):
         raise ThemeError("usage: halcyon shell [auto|" + "|".join(SHELL_CHOICES) + "|menu|--json]")
     theme_id = active()
     theme = load(theme_id) if theme_id else {}
-    set_desktop_shell(theme.get("desktop_shell", "ii"), theme, resolve_wallpaper(theme) if theme_id else None)
-    running = read_state(DESKTOP_SHELL_FILE) or "ii"
+    set_desktop_shell(theme.get("desktop_shell", "Hal"), theme, resolve_wallpaper(theme) if theme_id else None)
+    running = current_shell()
     notify(f"{SHELL_LABELS[running]} shell", "Your desktop shell" if chosen_shell() else "The theme's desktop shell")
     print(SHELL_LABELS[running])
     return 0
@@ -2321,7 +2367,7 @@ def cmd_shell(args):
 def cmd_menu(args):
     # The running shell's theme picker (cards with each theme's wallpaper and colours, in pages): Summit's,
     # MacShell's or the Halcyon shell's; fuzzel when none answers, or with --fuzzel.
-    shell = read_state(DESKTOP_SHELL_FILE) or "ii"
+    shell = current_shell()
     own = {"Summit": ["qs", "-c", "Summit", "ipc", "call", "summit", "themes"],
            "MacShell": ["qs", "-c", "MacShell", "ipc", "call", "themes", "toggle"]}.get(shell)
     if "--fuzzel" not in args and own and shutil.which("qs"):
@@ -2329,7 +2375,7 @@ def cmd_menu(args):
         if done.returncode == 0 and "error" not in (done.stdout + done.stderr).lower():
             return 0
     if "--fuzzel" not in args and shutil.which("qs"):
-        done = subprocess.run(["qs", "-c", "ii", "ipc", "call", "themePicker", "toggle"], capture_output=True,
+        done = subprocess.run(["qs", "-c", "Hal", "ipc", "call", "themePicker", "toggle"], capture_output=True,
                               text=True, check=False, timeout=10)
         if done.returncode == 0 and "error" not in (done.stdout + done.stderr).lower():
             return 0
@@ -2511,7 +2557,7 @@ def revolver_status(revolver):
                              capture_output=True, text=True, check=False).stdout
         lines = [l for l in out.splitlines() if re.search(r"[Rr]evolver", l)]
     if not lines and shutil.which("qs"):
-        out = subprocess.run(["qs", "log", "-c", "ii"], capture_output=True, text=True, check=False, timeout=20)
+        out = subprocess.run(["qs", "log", "-c", "Hal"], capture_output=True, text=True, check=False, timeout=20)
         lines = [l for l in (out.stdout + out.stderr).splitlines() if re.search(r"[Rr]evolver", l)]
     if lines:
         print("shell log:")
@@ -2569,7 +2615,7 @@ def cmd_doctor(args):
             subprocess.run(["bash", str(updater), "apply"], check=False, timeout=600)
 
     heading("Revolver")
-    shell_unit = DESKTOP_SHELLS.get(read_state(DESKTOP_SHELL_FILE) or "ii", DESKTOP_SHELLS["ii"])
+    shell_unit = DESKTOP_SHELLS.get(current_shell(), DESKTOP_SHELLS["Hal"])
     shell_up = subprocess.run(["systemctl", "--user", "is-active", "--quiet", shell_unit],
                               stderr=subprocess.DEVNULL, check=False).returncode == 0 or bool(shutil.which("pgrep") and subprocess.run(
                                   ["pgrep", "-x", "qs"], capture_output=True, check=False).returncode == 0)
@@ -2662,6 +2708,25 @@ def placement_lua(mode):
                 f"dwindle = {{ default_split_ratio = {ratio}, force_split = {force}, split_bias = {bias} }} }})\n")
     return (f"-- mode: {mode}\nHALCYON_PLACEMENT = \"{mode}\"\n"
             f"hl.config({{ general = {{ layout = \"lua:halcyon-{mode}\" }} }})\n")
+
+
+def migrate_quickshell_name(config=None, state=None):
+    """The Halcyon shell's Quickshell config was ~/.config/quickshell/ii before 3.0; it is Hal now. An update leaves
+    the old copy behind, and `qs -c ii` would start that stale shell over the real one. It is moved out of the way
+    (to ~/.local/state/halcyon/old-quickshell-ii) and ii becomes a link to Hal, so `qs -c ii` starts today's shell,
+    which then hands over to the running one (halcyon/shell-guard). True when something changed."""
+    root = (config or CONFIG) / "quickshell"
+    old, new = root / "ii", root / "Hal"
+    if not (new / "shell.qml").is_file() or old.is_symlink():
+        return False
+    if old.exists():
+        keep = (state or STATE_DIR) / "old-quickshell-ii"
+        if keep.exists():
+            keep = keep.with_name(f"old-quickshell-ii-{int(time.time())}")
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(old), str(keep))
+    old.symlink_to("Hal")
+    return True
 
 
 def migrate_placement():
@@ -2845,6 +2910,7 @@ def cmd_migrate(args):
     browser themes are written, which is cheap and covers profiles made since.
     """
     migrate_revolver_on()
+    migrate_quickshell_name()
     if migrate_placement() and hyprland_running():
         subprocess.run(["hyprctl", "reload"], capture_output=True, check=False)
     raw = read_state(ACTIVE_FILE)

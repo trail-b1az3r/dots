@@ -24,11 +24,11 @@ not in `hyprland/`. The installer replaces `hyprland/` every time.
 
 Outside that folder, Halcyon changes very little in upstream's files:
 
-- `quickshell/ii/modules/common/Config.qml`: transparency on by default
-- `quickshell/ii/services/FirstRunExperience.qml`: the welcome text
-- `quickshell/ii/assets/images/default_wallpaper.png`: the default wallpaper
-- `quickshell/ii/scripts/colors/switchwall.sh`: one line, so a wallpaper change leaves the active theme
-- `quickshell/ii/modules/common/Config.qml`: the `halcyon` settings, and `settings.qml` plus `modules/settings/HalcyonConfig.qml` for the Halcyon settings page
+- `quickshell/Hal/modules/common/Config.qml`: transparency on by default
+- `quickshell/Hal/services/FirstRunExperience.qml`: the welcome text
+- `quickshell/Hal/assets/images/default_wallpaper.png`: the default wallpaper
+- `quickshell/Hal/scripts/colors/switchwall.sh`: one line, so a wallpaper change leaves the active theme
+- `quickshell/Hal/modules/common/Config.qml`: the `halcyon` settings, and `settings.qml` plus `modules/settings/HalcyonConfig.qml` for the Halcyon settings page
 - `fish/config.fish` and `zshrc.d/dots-hyprland.zsh`: the `halcyon` alias
 - `setup` and `sdata/subcmd-install/`: the wallpaper step, `--skip-wallpapers`, and Halcyon's name in the greeting
 

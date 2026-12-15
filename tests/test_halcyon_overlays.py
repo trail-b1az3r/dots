@@ -365,9 +365,9 @@ class WiringTest(unittest.TestCase):
         self.assertIn('"SUPER + SHIFT + D"', overlays)
 
     def test_the_shell_hides_its_own_popup_when_avizo_is_chosen(self):
-        family = (ROOT / "dots/.config/quickshell/ii/panelFamilies/IllogicalImpulseFamily.qml").read_text()
+        family = (ROOT / "dots/.config/quickshell/Hal/panelFamilies/IllogicalImpulseFamily.qml").read_text()
         self.assertRegex(family, r'extraCondition: \(Config\.options\.osd\.provider \?\? "shell"\) === "shell"; component: OnScreenDisplay')
-        config = (ROOT / "dots/.config/quickshell/ii/modules/common/Config.qml").read_text()
+        config = (ROOT / "dots/.config/quickshell/Hal/modules/common/Config.qml").read_text()
         self.assertIn('property string provider: "shell"', config)
         self.assertIn("property bool enable: true // Wayscriber", config)
 

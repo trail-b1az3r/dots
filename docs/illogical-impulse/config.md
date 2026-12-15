@@ -40,7 +40,7 @@ Hit `Super`+`I` or press the gear button on the right sidebar to open settings. 
 
 The config file is `~/.config/illogical-impulse/config.json`
 
-For explanation of the options and defaults, see `~/.config/quickshell/ii/modules/common/Config.qml`
+For explanation of the options and defaults, see `~/.config/quickshell/Hal/modules/common/Config.qml`
 
 > [!NOTE]
 > For configs that are not limited to Quickshell, see the "Misc" section.
@@ -53,7 +53,7 @@ Alternatively, in the config file, edit `time.format`. See https://doc.qt.io/qt-
 
 ## Advanced configuration
 
-- Edit files in `~/.config/quickshell/ii`
+- Edit files in `~/.config/quickshell/Hal`
 - See [Quickshell Docs](https://quickshell.outfoxxed.me/docs/types/)
   - It is recommended that you at least go through the Introduction, Positioning, and QML Language pages
 
@@ -68,7 +68,7 @@ Alternatively, in the config file, edit `time.format`. See https://doc.qt.io/qt-
   - You can change the "material-code.syntaxTheme" option, which has a really weird default.
   - Run "Material Code: Apply styles" to inject yummy rounded corners. If vscode says the installation is corrupt, you can safely select "Don't show again".
 
-This works with Microsoft's proprietary build. If you use some schizo version we don't guarantee it will work. Well, actually it's just about differing file paths, so feel free to PR that for the vscode fork you use. The script that handles the color is in `dots/.config/quickshell/ii/scripts/colors/code/material-code-set-color.sh`
+This works with Microsoft's proprietary build. If you use some schizo version we don't guarantee it will work. Well, actually it's just about differing file paths, so feel free to PR that for the vscode fork you use. The script that handles the color is in `dots/.config/quickshell/Hal/scripts/colors/code/material-code-set-color.sh`
 
 ## Change UI scale (everything)
 
@@ -82,7 +82,7 @@ This works by adjusting the `QT_SCALE_FACTOR` environment variable. There are 2 
 
 ### Quickshell pragma
 
-Open `~/.config/quickshell/ii/shell.qml` and adjust this line. Restart Quickshell (Ctrl+Super+R) to apply
+Open `~/.config/quickshell/Hal/shell.qml` and adjust this line. Restart Quickshell (Ctrl+Super+R) to apply
 ```qml
 //@ pragma Env QT_SCALE_FACTOR=1
 ```

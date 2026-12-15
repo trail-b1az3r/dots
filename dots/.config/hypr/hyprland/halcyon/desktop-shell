@@ -1,13 +1,14 @@
 #!/bin/sh
 # Halcyon: which desktop shell runs. One at a time:
-#   ii        the Halcyon shell (halcyon-quickshell.service), for every theme but...
+#   Hal       the Halcyon shell (halcyon-quickshell.service, ~/.config/quickshell/Hal), for every theme but...
 #   MacShell  ...the Liquid Glass theme's: a macOS Tahoe style menu bar, Dock and Liquid Glass (halcyon-macshell.service,
 #             github.com/0-ss/MacShell, MIT), with MacLock as its lock screen.
 #   Summit    ...the HyperNeo v2 theme's: a clean top bar and dock (halcyon-summit.service, ~/.config/quickshell/Summit),
 #             with its own menus for apps, windows, the clipboard and power (Rofi only while it is not running).
 #   Glass     the Halcyon shell over liquid glass (halcyon-quickshell.service; hyprland-plus's liquid blur)
 #   Noctalia  Noctalia Shell v5 (halcyon-noctalia.service, the noctalia package, github.com/noctalia-dev/noctalia)
-# halcyon-theme writes the shell to run to ~/.local/state/halcyon/desktop-shell (absent: ii): the one you picked with
+# halcyon-theme writes the shell to run to ~/.local/state/halcyon/desktop-shell (absent: Hal; "ii", its old name, means
+# Hal too): the one you picked with
 # `halcyon shell`, else the active theme's.
 #
 #   desktop-shell            print the shell that should run
@@ -22,7 +23,7 @@
 set -u
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/halcyon/desktop-shell"
-shell=ii
+shell=Hal
 if [ -r "$state" ]; then
     read -r shell < "$state" || true
 fi
@@ -31,7 +32,7 @@ case "$shell" in
     Summit) unit=halcyon-summit.service ;;
     Noctalia) unit=halcyon-noctalia.service ;;
     Glass) unit=halcyon-quickshell.service ;;
-    *) shell=ii; unit=halcyon-quickshell.service ;;
+    *) shell=Hal; unit=halcyon-quickshell.service ;;
 esac
 
 case "${1:-}" in
@@ -44,16 +45,16 @@ case "${1:-}" in
     ipc)
         shift
         [ "$shell" = Noctalia ] && exec noctalia msg "$@"
-        [ "$shell" = Glass ] && shell=ii
+        [ "$shell" = Glass ] && shell=Hal
         exec qs -c "$shell" ipc call "$@" ;;
     shows-hypr-mode)
         case "$shell" in
-            ii|Glass) exec qs -c ii ipc call TEST_ALIVE >/dev/null 2>&1 ;;
+            Hal|Glass) exec qs -c Hal ipc call TEST_ALIVE >/dev/null 2>&1 ;;
             Summit) exec systemctl --user is-active --quiet halcyon-summit.service ;;
             *) exit 1 ;;
         esac ;;
     power-menu)
-        case "$shell" in ii|Glass) exec qs -c ii ipc call session toggle ;; esac
+        case "$shell" in Hal|Glass) exec qs -c Hal ipc call session toggle ;; esac
         [ "$shell" = Noctalia ] && exec noctalia msg panel-toggle session
         if [ "$shell" = Summit ]; then
             qs -c Summit ipc call summit power >/dev/null 2>&1 && exit 0

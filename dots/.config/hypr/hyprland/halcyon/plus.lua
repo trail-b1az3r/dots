@@ -54,6 +54,13 @@ if caps.snapGlide then
     hl.config({ plus = { snap_glide = 180 } })
 end
 
+-- Floating windows resize from their edges and corners: drag within 12 px of one (hyprland-plus 0.57.2.p8). Tiled
+-- windows don't, so the gaps between tiles still only focus (general:resize_on_border stays off for that). The shell's
+-- floating title bars are a layer over the window, so they keep their own clicks.
+if caps.floatingEdges then
+    hl.config({ plus = { resize_floating_edges = true }, general = { extend_border_grab_area = 12 } })
+end
+
 -- Window resistance: a dragged floating window stops at the screen's edges and at other windows' edges until pushed
 -- this many pixels past them. Plain Hyprland has no resistance, so it gets the nearest thing it does have: snapping
 -- to those edges when the window comes within a few pixels of them.
