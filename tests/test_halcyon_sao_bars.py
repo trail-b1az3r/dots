@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/ii"
+II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/Hal"
 BAR = (II / "modules/ii/bar/BarContent.qml").read_text()
 HUD = (II / "modules/ii/bar/SaoBar.qml").read_text()
 PANEL = (II / "modules/common/widgets/SaoPanel.qml").read_text()
@@ -44,7 +44,7 @@ class SaoTopBarTest(unittest.TestCase):
 
 class SaoDockAndMenusTest(unittest.TestCase):
     def test_dock_apps_are_round_buttons(self):
-        self.assertIn('readonly property bool sao: Config.options.halcyon.theme === "sword-art-online"', DOCK_BUTTON)
+        self.assertIn('readonly property bool sao: Appearance.halcyonLook === "sword-art-online"', DOCK_BUTTON)
         self.assertIn("root.sao ? Math.round(root.iconSize * 0.7) : root.iconSize", DOCK_BUTTON)
         self.assertIn("rotation: root.sao ? 45 : 0", DOCK_BUTTON)                 # diamonds for open windows
         # Other themes keep the button's usual colours.

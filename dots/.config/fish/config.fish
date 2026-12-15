@@ -23,7 +23,7 @@ if status is-interactive
     alias celar "printf '\033[2J\033[3J\033[1;1H'"
     alias claer "printf '\033[2J\033[3J\033[1;1H'"
     alias pamcan pacman
-    alias q 'qs -c ii'
+    alias q 'qs -c Hal'
     # Halcyon: themes, effects and banners (`halcyon help`)
     alias halcyon ~/.config/hypr/hyprland/halcyon/halcyon-theme
     alias halcyon-update ~/.config/hypr/hyprland/halcyon/update

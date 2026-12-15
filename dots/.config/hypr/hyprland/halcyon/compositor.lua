@@ -31,6 +31,7 @@ C.monitorWall = hasOption("plus:monitor_wall")                -- a dragged windo
 C.windowResistance = hasOption("plus:window_resistance")      -- a dragged window stops at screen and window edges
 C.holdTiled = hasOption("plus:hold_tiled")                      -- the wall and resistance hold tiled drags too
 C.snapGlide = hasOption("plus:snap_glide")                      -- a glide, not a jump, when the wall gives
+C.floatingEdges = hasOption("plus:resize_floating_edges")       -- floating windows resize from their edges
 C.maxFps = hasOption("plus:max_fps")                          -- the screen can be drawn less often (battery saver)
 
 -- Renderer capabilities. Motion blur exists in newer builds; blur variants, proportional blur and wobble arrive

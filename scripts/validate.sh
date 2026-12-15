@@ -71,7 +71,7 @@ mapfile -t rendered < <(find "$render_dir" -name theme.lua | sort)
 python3 scripts/check-theme-lua.py "${rendered[@]}" "$halcyon_dir/general.lua" ||
   fail "theme.lua values Hyprland would reject"
 rm -rf "$render_dir"
-grep -q 'halcyon-theme" detach' dots/.config/quickshell/ii/scripts/colors/switchwall.sh ||
+grep -q 'halcyon-theme" detach' dots/.config/quickshell/Hal/scripts/colors/switchwall.sh ||
   fail "switchwall.sh no longer detaches the theme on wallpaper changes"
 
 step "Theme shell settings exist in the shell"
@@ -127,11 +127,11 @@ step "Cursor theme is complete and well formed"
 python3 scripts/check-cursors.py || fail "cursor theme"
 
 step "Shapes submodule is registered"
-git ls-files -s dots/.config/quickshell/ii/modules/common/widgets/shapes | grep -q '^160000 ' ||
+git ls-files -s dots/.config/quickshell/Hal/modules/common/widgets/shapes | grep -q '^160000 ' ||
   fail "shapes submodule gitlink missing"
 
 step "Wallpapers"
-[[ -s dots/.config/quickshell/ii/assets/images/default_wallpaper.png ]] || fail "default wallpaper missing"
+[[ -s dots/.config/quickshell/Hal/assets/images/default_wallpaper.png ]] || fail "default wallpaper missing"
 ls wallpapers/*.png >/dev/null 2>&1 || fail "no wallpapers to install"
 
 if ((failed)); then

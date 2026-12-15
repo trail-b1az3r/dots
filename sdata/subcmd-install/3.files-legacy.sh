@@ -32,7 +32,7 @@ fi
 case "${SKIP_QUICKSHELL}" in
   true) true;;
   *)
-     # Should overwriting the whole directory not only ~/.config/quickshell/ii/ cuz https://github.com/end-4/dots-hyprland/issues/2294#issuecomment-3448671064
+     # Should overwriting the whole directory not only ~/.config/quickshell/Hal/ cuz https://github.com/end-4/dots-hyprland/issues/2294#issuecomment-3448671064
     install_dir__sync dots/.config/quickshell "$XDG_CONFIG_HOME"/quickshell
     ;;
 esac
@@ -88,7 +88,7 @@ esac
 
 install_file "dots/.local/share/icons/halcyon.svg" "${XDG_DATA_HOME}"/icons/halcyon.svg
 # Halcyon Glass cursors (XCursor and hyprcursor, one folder; aliases are symlinks)
-install_dir__sync "dots/.local/share/icons/Halcyon-Glass" "${XDG_DATA_HOME}"/icons/Halcyon-Glass
+install_dir__sync "dots/.local/share/icons/Halcyon-Cursors" "${XDG_DATA_HOME}"/icons/Halcyon-Cursors
 
 # RightFont, "the most confusing font possible" (Right of the Bell; SIL OFL, licence beside it). `halcyon fonts`.
 install_dir__sync "dots/.local/share/fonts/halcyon-rightfont" "${XDG_DATA_HOME}"/fonts/halcyon-rightfont

@@ -1,0 +1,14 @@
+#!/bin/sh
+# /usr/local/bin/halcyon, put there by `halcyon protection install` (and ./setup install).
+# The `halcyon` link lives in ~/.local/bin, which isn't on root's PATH, so `sudo halcyon ...` lands here.
+# As root it runs only `protection`, from the root-owned copy in /usr/local/lib/halcyon, so root never runs a file
+# your user can edit. Any other command is yours: it runs without sudo, and asks for sudo itself where it must.
+if [ "$(id -u)" -eq 0 ]; then
+  if [ "${1:-}" = protection ]; then
+    shift
+    exec python3 -I /usr/local/lib/halcyon/halcyon_protection.py "$@"
+  fi
+  echo "sudo halcyon only runs 'protection'. Run 'halcyon ${1:-help}' without sudo." >&2
+  exit 2
+fi
+exec "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland/halcyon/halcyon-theme" "$@"

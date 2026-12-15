@@ -56,7 +56,7 @@ class DefaultThemeTests(unittest.TestCase):
             self.assertEqual(len(switch), 1)
             self.assertIn("clear", switch[0][1])          # colours from the wallpaper again
             self.assertNotIn("--image", switch[0][1])     # the wallpaper stays
-            self.assertIn(("shell", "ii"), calls)
+            self.assertIn(("shell", "Hal"), calls)
             self.assertIn(("value", "halcyon.theme", "default"), calls)
             self.assertEqual((tmp / "active").read_text().strip(), "default")
             self.assertFalse((tmp / "theme.lua").exists())

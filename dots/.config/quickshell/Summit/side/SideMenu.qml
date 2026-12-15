@@ -12,7 +12,7 @@ import qs.services
 // the notifications; and the calendar, to-do list and timer. Wi-Fi, Bluetooth and sound open pages of their own.
 //
 // Opens from a click on the bar's right group, or by pushing the pointer against the right edge of the rightmost
-// screen (EdgeTrigger.qml); closes with a click outside it, Esc, or the same click again. It slides in from the edge.
+// screen beside the top bar (EdgeTrigger.qml); closes with a click outside it, Esc, or the same click again. It slides in from the edge.
 Scope {
     id: root
 

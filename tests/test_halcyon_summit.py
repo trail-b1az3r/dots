@@ -356,7 +356,7 @@ class WallAndPickerTests(unittest.TestCase):
         self.assertIn("if caps.snapGlide then\n    hl.config({ plus = { snap_glide = 180 } })", plus)
 
     def test_the_halcyon_theme_picker_keeps_your_selection(self):
-        picker = (ROOT / "dots/.config/quickshell/ii/modules/ii/themePicker/ThemePicker.qml").read_text()
+        picker = (ROOT / "dots/.config/quickshell/Hal/modules/ii/themePicker/ThemePicker.qml").read_text()
         # Only the first list after opening selects the active theme; previews are tried once per opening.
         self.assertIn('const kept = root.fresh ? "" : (root.themes[root.selected]?.id ?? "");', picker)
         self.assertIn("if (!root.previewsTried && root.themes.some(", picker)

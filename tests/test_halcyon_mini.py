@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MINI_LUA = ROOT / "dots/.config/hypr/hyprland/halcyon/mini.lua"
-QS = ROOT / "dots/.config/quickshell/ii"
+QS = ROOT / "dots/.config/quickshell/Hal"
 LUA = shutil.which("lua") or shutil.which("lua5.4")
 
 STUB = r"""

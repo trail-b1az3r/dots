@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "dots/.config/hypr/hyprland/halcyon/halcyon-theme"
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 
 SETTINGS = {"address": "0xabc", "title": "Halcyon Settings", "initialTitle": "Halcyon Settings",
             "workspace": {"id": 2, "name": "2"}, "monitor": 1}
@@ -25,7 +25,7 @@ class SettingsWindowTest(unittest.TestCase):
         root = Path(self.tmp.name)
         self.bin, self.home, self.log = root / "bin", root / "home", root / "log"
         self.bin.mkdir()
-        settings_qml = self.home / ".config/quickshell/ii/settings.qml"
+        settings_qml = self.home / ".config/quickshell/Hal/settings.qml"
         settings_qml.parent.mkdir(parents=True)
         settings_qml.write_text("")
         self.log.write_text("")
@@ -54,7 +54,7 @@ esac''')
 
     def test_none_open_starts_one(self):
         self.hyprctl([OTHER], {"id": 1, "name": "1"})
-        self.assertEqual(self.run_settings(), [f"qs -p {self.home}/.config/quickshell/ii/settings.qml"])
+        self.assertEqual(self.run_settings(), [f"qs -p {self.home}/.config/quickshell/Hal/settings.qml"])
 
     def test_open_on_another_monitor_is_brought_here_not_opened_again(self):
         self.hyprctl([OTHER, SETTINGS], {"id": 7, "name": "7"})

@@ -267,7 +267,7 @@ class SettingsTest(unittest.TestCase):
 
 class SidebarTest(unittest.TestCase):
     def test_a_finished_sidebar_reply_is_handed_to_say_once(self):
-        ai = (ROOT / "dots/.config/quickshell/ii/services/Ai.qml").read_text(encoding="utf-8")
+        ai = (ROOT / "dots/.config/quickshell/Hal/services/Ai.qml").read_text(encoding="utf-8")
         mark = ai[ai.index("function markDone()"):ai.index("function makeRequest()")]
         self.assertIn("const finished = !requester.message.done;", mark)
         self.assertIn("if (finished)\n                root.speakReply(requester.message);", mark)

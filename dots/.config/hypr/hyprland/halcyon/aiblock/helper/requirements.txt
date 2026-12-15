@@ -1,0 +1,6 @@
+nudenet>=3.4
+transformers>=4.51
+huggingface_hub
+pillow
+numpy
+opencv-python-headless

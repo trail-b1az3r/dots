@@ -66,7 +66,13 @@ ShellRoot {
     // Notifications: popups in the corner, important ones under the clock. Summit takes the notification bus at once.
     NotificationPopups {}
     ImportantBanner {}
-    Component.onCompleted: Notifs.count
+    Component.onCompleted: {
+        Notifs.count;
+        // One Summit at a time: an older instance (a frozen one, or one started by hand) goes, or this one hands over to
+        // the systemd unit's (halcyon/shell-guard).
+        Quickshell.execDetached(["sh", "-c", 'g="$HOME/.config/hypr/hyprland/halcyon/shell-guard"; [ -x "$g" ] && exec "$g" takeover "$1" "$2"',
+            "sh", String(Quickshell.processId), Quickshell.shellDir]);
+    }
 
     // The power button opens the power menu instead of switching off: hold logind's power-key lock while Summit
     // runs (Hyprland binds the key to `desktop-shell power-menu`). It goes with Summit.

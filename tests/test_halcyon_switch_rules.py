@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "dots/.config/hypr/hyprland/halcyon/halcyon-theme"
-SETTINGS = ROOT / "dots/.config/quickshell/ii/modules/settings/HalcyonConfig.qml"
-CONFIG_QML = ROOT / "dots/.config/quickshell/ii/modules/common/Config.qml"
+SETTINGS = ROOT / "dots/.config/quickshell/Hal/modules/settings/HalcyonConfig.qml"
+CONFIG_QML = ROOT / "dots/.config/quickshell/Hal/modules/common/Config.qml"
 
 GSETTINGS = """#!/bin/sh
 state="$HOME/gsettings-icon"

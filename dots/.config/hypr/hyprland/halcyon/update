@@ -439,9 +439,14 @@ apply() {
     [[ "$what" == all ]] && plus_apply
     quickshell_apply
     # Last, since restarting the shell ends a run that the shell itself started.
-    # The desktop shell that is running: the Halcyon shell, or MacShell under the Liquid Glass theme.
+    # The desktop shell that is running: the Halcyon shell, Summit, or MacShell under the Liquid Glass theme.
     local unit
-    for unit in halcyon-quickshell.service halcyon-macshell.service; do
+    # The guard that restarts a frozen shell (new in 3.0): Hyprland starts it at log-in, this covers the session the
+    # update arrives in.
+    if pgrep -x Hyprland >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user start halcyon-shell-guard.timer 2>/dev/null || true
+    fi
+    for unit in halcyon-quickshell.service halcyon-summit.service halcyon-macshell.service; do
         if command -v systemctl >/dev/null 2>&1 &&
            systemctl --user is-active --quiet "$unit" 2>/dev/null; then
             if ! systemctl --user restart "$unit"; then

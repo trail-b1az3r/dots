@@ -33,7 +33,7 @@ class PowerMenuTest(unittest.TestCase):
             return res.returncode, res.stdout.strip()
 
     def test_the_halcyon_shell_opens_its_own(self):
-        self.assertEqual(self.run_menu("ii"), (0, "qs -c ii ipc call session toggle"))
+        self.assertEqual(self.run_menu("ii"), (0, "qs -c Hal ipc call session toggle"))
 
     def test_macshell_gets_the_distributions(self):
         self.assertEqual(self.run_menu("MacShell"), (0, "frontline-power-menu"))

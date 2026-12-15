@@ -11,7 +11,7 @@ import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 TOOL = II / "scripts/alarm/alarm_sounds.py"
 
 

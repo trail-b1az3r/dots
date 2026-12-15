@@ -1,0 +1,9 @@
+[Unit]
+Description=Halcyon: check every 15 seconds that the desktop shell still answers
+
+[Timer]
+OnActiveSec=45s
+OnUnitActiveSec=15s
+AccuracySec=2s
+
+# Started by Hyprland (halcyon/init.lua) for each session, never enabled on its own.

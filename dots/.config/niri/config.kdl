@@ -1,6 +1,6 @@
 // Halcyon on niri (the `niri` branch of the dots).
 //
-// The Halcyon shell (Quickshell, ~/.config/quickshell/ii) runs on niri as it does on Hyprland: the bar, sidebars,
+// The Halcyon shell (Quickshell, ~/.config/quickshell/Hal) runs on niri as it does on Hyprland: the bar, sidebars,
 // search, notifications, OSDs, wallpaper and its widgets, the lock screen, the theme picker. On niri the bar's
 // workspaces and window title come from niri's event stream (services/Niri.qml), right-clicking the workspaces opens
 // niri's own overview, and the Hyprland-only parts stay off (the shell's overview, MacShell, Hyprland Plus).
@@ -64,7 +64,7 @@ layout {
 // MacShell needs Hyprland, so on niri it is always the Halcyon shell).
 // The shell's Python tools live in a venv it finds through ILLOGICAL_IMPULSE_VIRTUAL_ENV (set here, since niri's
 // environment {} section does not expand ~).
-spawn-sh-at-startup "systemctl --user set-environment ILLOGICAL_IMPULSE_VIRTUAL_ENV=$HOME/.local/state/quickshell/.venv; systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET DISPLAY XDG_CURRENT_DESKTOP; ~/.config/hypr/hyprland/halcyon/desktop-shell restart"
+spawn-sh-at-startup "systemctl --user set-environment ILLOGICAL_IMPULSE_VIRTUAL_ENV=$HOME/.local/state/quickshell/.venv; systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET DISPLAY XDG_CURRENT_DESKTOP; ~/.config/hypr/hyprland/halcyon/desktop-shell restart; systemctl --user restart halcyon-shell-guard.timer"
 // Locks on idle and before sleep (hypridle.conf; its lock goes through halcyon/lock, which knows niri).
 spawn-at-startup "hypridle"
 // Wi-Fi passwords for NetworkManager, as on Hyprland.
@@ -78,7 +78,7 @@ environment {
     QT_QPA_PLATFORM "wayland;xcb"
     QT_QPA_PLATFORMTHEME "kde"
     XDG_MENU_PREFIX "plasma-"
-    qsConfig "ii"
+    qsConfig "Hal"
 }
 
 prefer-no-csd
@@ -115,30 +115,30 @@ layer-rule {
 }
 
 binds {
-    // ── The shell (qs ipc: ~/.config/quickshell/ii) ──
-    Mod+Space hotkey-overlay-title="Search" { spawn-sh "qs -c ii ipc call search toggle"; }
-    Mod+V hotkey-overlay-title="Clipboard" { spawn-sh "qs -c ii ipc call search clipboardToggle"; }
-    Mod+A hotkey-overlay-title="Left sidebar" { spawn-sh "qs -c ii ipc call sidebarLeft toggle"; }
-    Mod+N hotkey-overlay-title="Right sidebar" { spawn-sh "qs -c ii ipc call sidebarRight toggle"; }
-    Mod+Slash hotkey-overlay-title="Cheatsheet" { spawn-sh "qs -c ii ipc call cheatsheet toggle"; }
+    // ── The shell (qs ipc: ~/.config/quickshell/Hal) ──
+    Mod+Space hotkey-overlay-title="Search" { spawn-sh "qs -c Hal ipc call search toggle"; }
+    Mod+V hotkey-overlay-title="Clipboard" { spawn-sh "qs -c Hal ipc call search clipboardToggle"; }
+    Mod+A hotkey-overlay-title="Left sidebar" { spawn-sh "qs -c Hal ipc call sidebarLeft toggle"; }
+    Mod+N hotkey-overlay-title="Right sidebar" { spawn-sh "qs -c Hal ipc call sidebarRight toggle"; }
+    Mod+Slash hotkey-overlay-title="Cheatsheet" { spawn-sh "qs -c Hal ipc call cheatsheet toggle"; }
     Mod+Shift+Slash { show-hotkey-overlay; }
-    Mod+K hotkey-overlay-title="On-screen keyboard" { spawn-sh "qs -c ii ipc call osk toggle"; }
-    Mod+M hotkey-overlay-title="Media controls" { spawn-sh "qs -c ii ipc call mediaControls toggle"; }
-    Mod+G hotkey-overlay-title="Widget overlay" { spawn-sh "qs -c ii ipc call overlay toggle"; }
-    Mod+J hotkey-overlay-title="Toggle bar" { spawn-sh "qs -c ii ipc call bar toggle"; }
-    Mod+Escape hotkey-overlay-title="Session menu" { spawn-sh "qs -c ii ipc call session toggle"; }
-    Ctrl+Alt+Delete hotkey-overlay-title="Session menu" { spawn-sh "qs -c ii ipc call session toggle"; }
-    Mod+Ctrl+T hotkey-overlay-title="Wallpapers" { spawn-sh "qs -c ii ipc call wallpaperSelector toggle"; }
+    Mod+K hotkey-overlay-title="On-screen keyboard" { spawn-sh "qs -c Hal ipc call osk toggle"; }
+    Mod+M hotkey-overlay-title="Media controls" { spawn-sh "qs -c Hal ipc call mediaControls toggle"; }
+    Mod+G hotkey-overlay-title="Widget overlay" { spawn-sh "qs -c Hal ipc call overlay toggle"; }
+    Mod+J hotkey-overlay-title="Toggle bar" { spawn-sh "qs -c Hal ipc call bar toggle"; }
+    Mod+Escape hotkey-overlay-title="Session menu" { spawn-sh "qs -c Hal ipc call session toggle"; }
+    Ctrl+Alt+Delete hotkey-overlay-title="Session menu" { spawn-sh "qs -c Hal ipc call session toggle"; }
+    Mod+Ctrl+T hotkey-overlay-title="Wallpapers" { spawn-sh "qs -c Hal ipc call wallpaperSelector toggle"; }
     Mod+Ctrl+Shift+T hotkey-overlay-title="Themes" { spawn-sh "~/.config/hypr/hyprland/halcyon/halcyon-theme menu"; }
-    Mod+I hotkey-overlay-title="Settings" { spawn-sh "qs -p ~/.config/quickshell/ii/settings.qml"; }
+    Mod+I hotkey-overlay-title="Settings" { spawn-sh "qs -p ~/.config/quickshell/Hal/settings.qml"; }
     Mod+L allow-when-locked=false hotkey-overlay-title="Lock" { spawn-sh "loginctl lock-session"; }
 
     // ── Overview: niri's own (zoomed-out workspaces), also from the top-left hot corner ──
     Mod+Tab repeat=false { toggle-overview; }
 
     // ── Screenshots ──
-    Mod+Shift+S hotkey-overlay-title="Screen snip" { spawn-sh "qs -c ii ipc call region screenshot"; }
-    Mod+Shift+A hotkey-overlay-title="Search the screen" { spawn-sh "qs -c ii ipc call region search"; }
+    Mod+Shift+S hotkey-overlay-title="Screen snip" { spawn-sh "qs -c Hal ipc call region screenshot"; }
+    Mod+Shift+A hotkey-overlay-title="Search the screen" { spawn-sh "qs -c Hal ipc call region search"; }
     Print { screenshot-screen; }
     Ctrl+Print { screenshot; }
     Alt+Print { screenshot-window; }
@@ -223,8 +223,8 @@ binds {
     XF86AudioPause allow-when-locked=true { spawn-sh "playerctl play-pause"; }
     XF86AudioNext allow-when-locked=true { spawn-sh "playerctl next"; }
     XF86AudioPrev allow-when-locked=true { spawn-sh "playerctl previous"; }
-    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "qs -c ii ipc call brightness increment || brightnessctl -c backlight set 5%+"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "qs -c ii ipc call brightness decrement || brightnessctl -c backlight set 5%-"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "qs -c Hal ipc call brightness increment || brightnessctl -c backlight set 5%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "qs -c Hal ipc call brightness decrement || brightnessctl -c backlight set 5%-"; }
 
     // ── Session ──
     Mod+Shift+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }

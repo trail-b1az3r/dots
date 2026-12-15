@@ -43,6 +43,10 @@ The dots are licensed under the GPL-3.0, like upstream. See [LICENSE](LICENSE).
   `dots/.config/quickshell/MacShell`, `dots/.config/quickshell/MacLock` and `dots/.config/hypr-macshell`, each with
   its licence; Halcyon adds a theme picker to `MacBar.qml` (Super+Shift+T). Its UI font, Open Runde, is under the SIL
   Open Font License.
+- **[NudeNet](https://github.com/notAI-tech/NudeNet)** by notAI-tech, MIT, and
+  **[Ateeqq/ai-vs-human-image-detector](https://huggingface.co/Ateeqq/ai-vs-human-image-detector)**, Apache License
+  2.0: the detectors behind `sudo halcyon protection`. Not bundled: the helper downloads them on its first start,
+  with PyTorch and Transformers.
 - **[Iced](https://iced.rs)**, MIT: the GUI library of Summit's forecast window (`tools/halcyon-forecast`).
 - **Weather and location services** the forecast uses, all without an account: [BeaconDB](https://beacondb.net)
   (where you are, from nearby Wi-Fi), [ipapi.co](https://ipapi.co) (from your IP address, when that fails),

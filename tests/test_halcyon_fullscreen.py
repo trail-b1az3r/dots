@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 
 
 def read(path: Path) -> str:

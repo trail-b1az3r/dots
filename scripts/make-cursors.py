@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Build the Halcyon Glass cursor theme, in both XCursor and hyprcursor form.
+"""Build the Halcyon cursor theme, in both XCursor and hyprcursor form.
 
 Every shape is drawn here, from primitives: nothing is taken from another
-cursor theme. The look matches the glass themes: a dark glass body with a
-white outline, a blue-to-lavender glint along the inside of the rim, and a
-soft shadow.
+cursor theme. The look is plain on purpose: a dark ink body, a crisp white
+outline, a soft shadow, and one accent colour, only on the busy spinner.
 
     pip install cairosvg pillow
     ./scripts/make-cursors.py            # writes the theme into the repo
@@ -12,7 +11,7 @@ soft shadow.
     ./scripts/make-cursors.py --preview preview.png
 
 Output (committed, so installing needs none of this):
-    dots/.local/share/icons/Halcyon-Glass/
+    dots/.local/share/icons/Halcyon-Cursors/
         index.theme                 XCursor theme description
         cursors/                    XCursor files, plus symlinks for aliases
         manifest.hl                 hyprcursor theme description
@@ -29,10 +28,10 @@ import zipfile
 from pathlib import Path
 
 import cairosvg
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-THEME = "Halcyon-Glass"
+THEME = "Halcyon-Cursors"
 DEFAULT_OUT = ROOT / "dots/.local/share/icons" / THEME
 SIZES = [24, 32, 48, 64, 96]
 FRAMES = 10          # frames in the animated shapes
@@ -48,17 +47,14 @@ CANVAS = 256         # SVG drawing units
 STYLE = """
 <defs>
   <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#2A3048"/>
-    <stop offset="1" stop-color="#0F121C"/>
-  </linearGradient>
-  <linearGradient id="glint" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#B4D2FF"/>
-    <stop offset="1" stop-color="#D6BFFF"/>
+    <stop offset="0" stop-color="#262A35"/>
+    <stop offset="1" stop-color="#14161C"/>
   </linearGradient>
 </defs>
 """
-OUTLINE = 15   # white stroke, half of which shows outside the fill
-GLINT = 5      # inner rim glint width, half of which shows inside
+INK = "#F5F7FB"      # outline and glyphs
+ACCENT = "#8AB4F8"   # the one colour: the busy arc
+OUTLINE = 18         # white stroke, half of which shows outside the fill
 
 
 def rrect(x, y, w, h, r=None, rotate=None):
@@ -72,6 +68,10 @@ def poly(*points, rotate=None):
     return f'<polygon points="{" ".join(f"{x},{y}" for x, y in points)}"{t}/>'
 
 
+def path(d):
+    return f'<path d="{d}"/>'
+
+
 def circle(cx, cy, r):
     return f'<circle cx="{cx}" cy="{cy}" r="{r}"/>'
 
@@ -83,42 +83,43 @@ def ring(cx, cy, r_out, r_in):
 
 
 def svg(parts, details=""):
-    """The shape and its details, as (picture, silhouette) SVGs.
+    """The shape and its details as one SVG.
 
-    The glint along the inside of the rim is added when rasterising, from
-    the silhouette: stroking each primitive would also light up the seams
-    where primitives overlap inside the shape.
+    All outlines are drawn first and all fills over them, so primitives that
+    overlap merge into one silhouette without seams; details go on top.
     """
     shapes = "".join(parts)
-    head = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}" width="{CANVAS}" height="{CANVAS}">'
-    picture = f"""{head}
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}" width="{CANVAS}" height="{CANVAS}">
 {STYLE}
-<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="{OUTLINE}" stroke-linejoin="round">{shapes}</g>
-<g fill="url(#body)">{shapes}</g>
-@GLINT@
+<g fill="{INK}" stroke="{INK}" stroke-width="{OUTLINE}" stroke-linejoin="round">{shapes}</g>
+<g fill="url(#body)" stroke="url(#body)" stroke-width="2" stroke-linejoin="round">{shapes}</g>
 {details}
 </svg>"""
-    silhouette = f'{head}<g fill="#FFFFFF">{shapes}</g></svg>'
-    return picture, silhouette
 
 
-def glyph(d, width=9):
-    """White strokes drawn on top of a shape (question marks, plus signs...)."""
-    return (f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{width}" '
+def glyph(d, width=9, colour=INK):
+    """Strokes drawn on top of a shape (question marks, plus signs...)."""
+    return (f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" '
             'stroke-linecap="round" stroke-linejoin="round"/>')
 
 
-def spinner_arc(cx, cy, r, frame, width=10):
-    """A bright arc a quarter of the way round, rotated for the frame."""
-    start = frame / FRAMES * 2 * math.pi
-    end = start + math.pi * 0.6
+def crease(d):
+    """A thin line inside a hand, where two fingers meet."""
+    return glyph(d, 5, "#596070")
+
+
+def spinner(cx, cy, r, frame, width=10):
+    """A faint track with an accent arc running round it."""
+    start = frame / FRAMES * 2 * math.pi - math.pi / 2
+    end = start + math.pi * 0.7
     x1, y1 = cx + r * math.cos(start), cy + r * math.sin(start)
     x2, y2 = cx + r * math.cos(end), cy + r * math.sin(end)
-    return (f'<path d="M{x1:.2f},{y1:.2f} A{r},{r} 0 0,1 {x2:.2f},{y2:.2f}" fill="none" '
-            f'stroke="url(#glint)" stroke-width="{width}" stroke-linecap="round"/>')
+    return (f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#3A3F4D" stroke-width="{width}"/>'
+            f'<path d="M{x1:.2f},{y1:.2f} A{r},{r} 0 0,1 {x2:.2f},{y2:.2f}" fill="none" '
+            f'stroke="{ACCENT}" stroke-width="{width}" stroke-linecap="round"/>')
 
 
-ARROW = poly((44, 26), (44, 196), (86, 156), (114, 220), (146, 206), (118, 144), (176, 144))
+ARROW = poly((48, 24), (48, 198), (90, 162), (118, 224), (148, 211), (121, 150), (176, 150))
 BADGE = (190, 190, 40)   # small disc lower right, for help/copy/menu...
 
 
@@ -137,29 +138,48 @@ def double_arrow(rotate=0, bar=False):
 
 
 def hand_pointing():
-    return [
-        rrect(92, 22, 40, 126),                      # index finger
-        rrect(70, 112, 130, 112, 38),                 # palm
-        rrect(128, 94, 36, 72),                       # middle
-        rrect(158, 104, 34, 66),                      # ring
-        rrect(184, 118, 28, 58),                      # little
-        rrect(42, 128, 40, 88, None, (-38, 62, 172)), # thumb
+    parts = [
+        rrect(92, 18, 36, 130, 18),                         # index finger
+        rrect(124, 88, 34, 70, 17),                         # folded middle
+        rrect(154, 98, 32, 64, 16),                         # folded ring
+        rrect(182, 112, 28, 56, 14),                        # folded little
+        path("M80,128 L80,190 Q80,232 124,232 L168,232 Q208,232 208,192 L208,140 L80,128 Z"),  # palm
+        rrect(66, 92, 34, 84, 17, (-38, 83, 170)),         # thumb
     ]
+    details = crease("M126,124 L126,146 M156,132 L156,150 M184,144 L184,158")
+    return parts, details
 
 
 def hand_open():
-    return [
-        rrect(62, 112, 138, 112, 40),
-        rrect(74, 44, 34, 100), rrect(110, 30, 36, 110), rrect(148, 38, 34, 104), rrect(182, 64, 30, 88),
-        rrect(34, 124, 38, 84, None, (-40, 54, 166)),
+    parts = [
+        rrect(80, 40, 34, 112, 17, (-8, 97, 150)),          # index
+        rrect(114, 24, 36, 124, 18),                        # middle
+        rrect(152, 36, 34, 112, 17, (7, 169, 150)),         # ring
+        rrect(186, 64, 30, 94, 15, (15, 201, 150)),         # little
+        path("M76,124 L76,186 Q76,232 124,232 L164,232 Q208,232 210,188 L214,140 L76,124 Z"),
+        rrect(60, 92, 34, 88, 17, (-42, 77, 174)),         # thumb
     ]
+    details = crease("M114,130 L114,150 M150,130 L150,150 M184,138 L184,154")
+    return parts, details
 
 
 def hand_closed():
+    parts = [
+        rrect(78, 84, 36, 64, 18), rrect(112, 78, 36, 64, 18),
+        rrect(146, 82, 34, 62, 17), rrect(178, 94, 30, 56, 15),
+        path("M74,118 L74,186 Q74,226 120,226 L164,226 Q210,226 210,184 L210,124 L74,118 Z"),
+        rrect(62, 110, 34, 66, 17, (-50, 79, 170)),        # thumb, tucked in
+    ]
+    details = crease("M112,96 L112,120 M146,96 L146,120 M178,104 L178,124")
+    return parts, details
+
+
+def four_way():
+    """Four small heads on a slim cross: moving, rather than resizing."""
     return [
-        rrect(62, 104, 138, 116, 40),
-        rrect(74, 84, 34, 56), rrect(108, 78, 36, 58), rrect(144, 80, 34, 56), rrect(176, 90, 30, 50),
-        rrect(40, 124, 38, 70, None, (-60, 60, 160)),
+        rrect(116, 56, 24, 144, 6), rrect(56, 116, 144, 24, 6),
+        poly((128, 22), (166, 62), (90, 62)), poly((128, 234), (166, 194), (90, 194)),
+        poly((22, 128), (62, 90), (62, 166)), poly((234, 128), (194, 90), (194, 166)),
     ]
 
 
@@ -173,9 +193,9 @@ def magnifier(sign):
 # give a function of the frame for their details.
 def shapes():
     s = {}
-    s["default"] = ([ARROW], "", (44, 26), [
+    s["default"] = ([ARROW], "", (48, 24), [
         "left_ptr", "arrow", "top_left_arrow", "left_arrow"])
-    s["pointer"] = (hand_pointing(), "", (112, 24), [
+    s["pointer"] = (*hand_pointing(), (110, 20), [
         "hand", "hand1", "hand2", "pointing_hand", "9d800788f1b08800ae810202380a0822",
         "e29285e634086352946a0e7090d73106"])
     s["text"] = ([rrect(118, 40, 20, 176, 10), rrect(86, 30, 84, 20, 10), rrect(86, 206, 84, 20, 10)],
@@ -189,22 +209,22 @@ def shapes():
     s["not-allowed"] = ([ring(128, 128, 88, 60), rrect(40, 114, 176, 28, 14, (45, 128, 128))], "", (128, 128), [
         "crossed_circle", "forbidden", "no-drop", "dnd-no-drop", "circle", "03b6e0fcb3499374a867c041f52298f0"])
     s["help"] = (*with_badge(glyph("M176,178 q0,-16 14,-16 q15,0 15,14 q0,10 -13,15 l0,7") +
-                             '<circle cx="192" cy="214" r="5.5" fill="#FFFFFF"/>'), (44, 26), [
+                             '<circle cx="192" cy="214" r="5.5" fill="#FFFFFF"/>'), (48, 24), [
         "question_arrow", "whats_this", "left_ptr_help", "dnd-ask",
         "5c6cd98b3f3ebcb1f9c7f1c204630408", "d9ce0ab605698f320427677b458ad60b"])
-    s["copy"] = (*with_badge(glyph("M174,190 L206,190 M190,174 L190,206", 10)), (44, 26), [
+    s["copy"] = (*with_badge(glyph("M174,190 L206,190 M190,174 L190,206", 10)), (48, 24), [
         "dnd-copy", "1081e37283d90000800003c07f3ef6bf", "6407b0e94181790501fd1e167b474872",
         "b66166c04f8c3109214a4fbd64a50fc8"])
-    s["alias"] = (*with_badge(glyph("M176,204 L204,176 M184,176 L204,176 L204,196", 9)), (44, 26), [
+    s["alias"] = (*with_badge(glyph("M176,204 L204,176 M184,176 L204,176 L204,196", 9)), (48, 24), [
         "link", "dnd-link", "3085a0e285430894940527032f8b26df", "640fb0e74195791501fd1ebd6ce7ea6d",
         "a2a266d0498c3104214a47bd64ab0fc8"])
     s["context-menu"] = (*with_badge(glyph("M174,178 L206,178 M174,190 L206,190 M174,202 L206,202", 7)),
-                         (44, 26), [])
-    s["grab"] = (hand_open(), "", (128, 128), ["openhand", "fleur_open", "5aca4d189052212118709018842178c0"])
-    s["grabbing"] = (hand_closed(), "", (128, 128), [
+                         (48, 24), [])
+    s["grab"] = (*hand_open(), (128, 128), ["openhand", "fleur_open", "5aca4d189052212118709018842178c0"])
+    s["grabbing"] = (*hand_closed(), (128, 128), [
         "closedhand", "dnd-move", "dnd-none", "move_grab", "208530c400c041818281048008011002",
         "fcf21c00b30f7e3f83fe0dfd12e71cff"])
-    s["all-scroll"] = (double_arrow() + double_arrow(90), "", (128, 128), [
+    s["all-scroll"] = (four_way(), "", (128, 128), [
         "move", "fleur", "size_all", "4498f0e0c1937ffe01fd06f973665830", "9081237383d90e509aa00f00170e968f"])
     s["ns-resize"] = (double_arrow(), "", (128, 128), [
         "n-resize", "s-resize", "sb_v_double_arrow", "size_ver", "v_double_arrow", "top_side",
@@ -224,8 +244,8 @@ def shapes():
         "split_v", "2870a09082c103050810ffdffffe0204"])
     s["zoom-in"] = (*magnifier("+"), (110, 110), ["zoom_in"])
     s["zoom-out"] = (*magnifier("-"), (110, 110), ["zoom_out"])
-    s["wait"] = ([circle(128, 128, 76)], lambda f: spinner_arc(128, 128, 52, f, 14), (128, 128), ["watch"])
-    s["progress"] = ([ARROW, circle(190, 190, 42)], lambda f: spinner_arc(190, 190, 26, f, 9), (44, 26), [
+    s["wait"] = ([circle(128, 128, 76)], lambda f: spinner(128, 128, 50, f, 16), (128, 128), ["watch"])
+    s["progress"] = ([ARROW, circle(190, 190, 42)], lambda f: spinner(190, 190, 24, f, 10), (48, 24), [
         "left_ptr_watch", "half-busy", "08e8e1c95fe2fc01f976f1e063a24ccd", "3ecb610c1bf2410f44200f48c40d3599"])
     return s
 
@@ -239,37 +259,14 @@ def rasterise(text, size):
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 
-def render(svgs, size):
-    """Render at size px: the shape, a glint inside its rim, a soft shadow."""
-    picture, silhouette = svgs
-    # Details (glyphs, spinner arcs) go over the glint, so render in two
-    # passes: the body alone, then the details alone.
-    body_svg, details_svg = picture.split("@GLINT@")
-    shape = rasterise(body_svg + "</svg>", size)
-    details = rasterise(body_svg.split("<g fill=")[0] + details_svg, size)
-
-    # Glint: the silhouette minus a copy shrunk by the rim width.
-    mask = rasterise(silhouette, size).getchannel("A")
-    rim = max(1, round(size * GLINT / CANVAS / 2))
-    inner = mask
-    for _ in range(rim):
-        inner = inner.filter(ImageFilter.MinFilter(3))
-    edge = ImageChops.subtract(mask, inner).point(lambda a: a * 0.9)
-    gradient = Image.linear_gradient("L").rotate(45, expand=False).resize((size, size))
-    glint = Image.merge("RGB", [
-        gradient.point(lambda g: 0xB4 + (0xD6 - 0xB4) * g // 255),
-        gradient.point(lambda g: 0xD2 + (0xBF - 0xD2) * g // 255),
-        gradient.point(lambda g: 0xFF),
-    ]).convert("RGBA")
-    glint.putalpha(edge)
-    shape = Image.alpha_composite(shape, glint)
-    shape = Image.alpha_composite(shape, details)
-    alpha = shape.getchannel("A")
+def render(picture, size):
+    """Render at size px, with a soft shadow below."""
+    shape = rasterise(picture, size)
     shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    shadow.putalpha(alpha.point(lambda a: a * 0.45))
-    offset = max(1, round(size / 32))
+    shadow.putalpha(shape.getchannel("A").point(lambda a: a * 0.4))
+    offset = max(1, round(size / 28))
     shadow = shadow.transform(shadow.size, Image.AFFINE, (1, 0, 0, 0, 1, -offset))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(max(0.6, size / 40)))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(max(0.6, size / 36)))
     return Image.alpha_composite(shadow, shape)
 
 
@@ -315,9 +312,9 @@ def build(out):
     hyprcursors.mkdir()
 
     (out / "index.theme").write_text(
-        f"[Icon Theme]\nName={THEME}\nComment=Halcyon's glass cursors, made for this desktop\nInherits=Adwaita\n")
+        f"[Icon Theme]\nName={THEME}\nComment=Halcyon's cursors, made for this desktop\nInherits=Adwaita\n")
     (out / "manifest.hl").write_text(
-        f"name = {THEME}\ndescription = Halcyon's glass cursors, made for this desktop\n"
+        f"name = {THEME}\ndescription = Halcyon's cursors, made for this desktop\n"
         "version = 1.0\ncursors_directory = hyprcursors\n")
 
     all_shapes = shapes()

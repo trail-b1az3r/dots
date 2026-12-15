@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG_QML = ROOT / "dots/.config/quickshell/ii/modules/common/Config.qml"
+CONFIG_QML = ROOT / "dots/.config/quickshell/Hal/modules/common/Config.qml"
 THEMES = ROOT / "dots/.config/hypr/hyprland/halcyon/themes"
 
 OBJECT = re.compile(r"^\s*property JsonObject (\w+): JsonObject \{")

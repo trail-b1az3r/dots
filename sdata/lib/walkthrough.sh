@@ -1,6 +1,6 @@
 # Guided automatic install: ./setup walkthrough.
 # Shows the steps, asks once, then runs ./setup install --force, so nothing else is asked. Each step prints
-# "Step n of 7" while it runs. The hyprland-plus step switches to its own console by itself, builds there, and
+# "Step n of 8" while it runs. The hyprland-plus step switches to its own console by itself, builds there, and
 # switches back when it is done. Sourced by ./setup; it does nothing until walkthrough_run is called.
 
 WALK_TITLES=(
@@ -12,6 +12,7 @@ WALK_TITLES=(
   "Updater"
   "Theme"
   "hyprland-plus"
+  "Protection"
 )
 
 WALK_SUMMARIES=(
@@ -23,6 +24,7 @@ WALK_SUMMARIES=(
   "Records this checkout for the updater and starts its timer."
   "Applies the automatic theme."
   "Builds the Halcyon Hyprland fork on its own console. The screen switches there, builds, and switches back to this desktop by itself."
+  "Lets sudo halcyon protection turn the AI-image and nudity blocker on and off. It stays off until you do."
 )
 
 # walk_step <n>: prints the step banner when running as a walkthrough.

@@ -362,7 +362,7 @@ class SidebarTest(unittest.TestCase):
                          (server.url + "/inference/chat/stream", "t1", True, "openai"))
         for entry in models.values():
             for icon in (entry["icon"],):
-                self.assertTrue((ROOT / f"dots/.config/quickshell/ii/assets/icons/{icon}.svg").is_file(), icon)
+                self.assertTrue((ROOT / f"dots/.config/quickshell/Hal/assets/icons/{icon}.svg").is_file(), icon)
 
     def test_ensure_prints_an_sse_error_the_sidebar_can_show(self):
         out = io.StringIO()
@@ -375,11 +375,11 @@ class SidebarTest(unittest.TestCase):
         self.assertIn("LM Studio", json.loads(line[6:])["error"]["message"])
 
     def test_the_sidebar_runs_the_prepare_step_before_curl(self):
-        qml = (ROOT / "dots/.config/quickshell/ii/services/Ai.qml").read_text()
+        qml = (ROOT / "dots/.config/quickshell/Hal/services/Ai.qml").read_text()
         self.assertIn('"models", "--sidebar"', qml)
         self.assertIn("scriptPrepareContent + scriptRequestContent", qml)
         self.assertIn("--sse-error 2>/dev/null || exit 0", qml)
-        self.assertIn("property var halcyon_prepare", (ROOT / "dots/.config/quickshell/ii/services/ai/AiModel.qml").read_text())
+        self.assertIn("property var halcyon_prepare", (ROOT / "dots/.config/quickshell/Hal/services/ai/AiModel.qml").read_text())
 
 
 if __name__ == "__main__":

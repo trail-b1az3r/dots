@@ -4,7 +4,7 @@ Run: python3 -m unittest discover -s tests"""
 import unittest
 from pathlib import Path
 
-WEATHER = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/ii/services/Weather.qml"
+WEATHER = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/Hal/services/Weather.qml"
 
 
 class WeatherTest(unittest.TestCase):

@@ -12,6 +12,8 @@ ExecCondition=/bin/sh -c 'hyprctl version >/dev/null 2>&1 || exit 1'
 ExecStart=/usr/bin/env qs -c Summit
 Restart=on-failure
 RestartSec=2
+# A frozen shell ignores SIGTERM: it is killed after 4 s rather than systemd's 90 (halcyon/shell-guard).
+TimeoutStopSec=4
 # Apps opened from the dock are children of the shell: only the shell is stopped on a restart, and they are asked to
 # quit when the session ends.
 KillMode=process

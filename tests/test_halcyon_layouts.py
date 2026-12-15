@@ -292,7 +292,7 @@ class PlacementFileTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, mode + done.stderr)
 
     def test_settings_offer_every_mode(self):
-        qml = (ROOT / "dots/.config/quickshell/ii/modules/settings/InterfaceConfig.qml").read_text()
+        qml = (ROOT / "dots/.config/quickshell/Hal/modules/settings/InterfaceConfig.qml").read_text()
         for mode in list(theme.PLACEMENTS) + list(theme.LUA_PLACEMENTS):
             if mode.endswith("-dwindle"):
                 self.assertIn("withDwindle", qml)   # the switch under the golden modes

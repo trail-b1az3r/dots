@@ -47,13 +47,13 @@ class NiriConfigTest(unittest.TestCase):
         self.assertIn("ILLOGICAL_IMPULSE_VIRTUAL_ENV=$HOME/.local/state/quickshell/.venv", self.text)
 
     def test_shell_keys_use_ipc_targets_that_exist(self):
-        shell = CONFIG / "quickshell/ii"
+        shell = CONFIG / "quickshell/Hal"
         handlers = {}
         for qml in shell.rglob("*.qml"):
             source = qml.read_text(errors="replace")
             for match in re.finditer(r'IpcHandler \{\s*target: "(\w+)"(.*?)\n    \}', source, re.S):
                 handlers.setdefault(match.group(1), set()).update(re.findall(r"function (\w+)", match.group(2)))
-        calls = re.findall(r"qs -c ii ipc call (\w+) (\w+)", self.text)
+        calls = re.findall(r"qs -c Hal ipc call (\w+) (\w+)", self.text)
         self.assertGreater(len(calls), 10)
         for target, function in calls:
             self.assertIn(target, handlers, target)
@@ -139,7 +139,7 @@ class NiriLockTest(unittest.TestCase):
     def test_the_lock_uses_the_shell_ipc_on_niri(self):
         lock = (HALCYON / "lock").read_text()
         self.assertIn('if [ -n "${NIRI_SOCKET:-}" ]; then', lock)
-        self.assertIn("qs -c ii ipc call lock activate", lock)
+        self.assertIn("qs -c Hal ipc call lock activate", lock)
 
 
 if __name__ == "__main__":

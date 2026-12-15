@@ -3,9 +3,9 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
-import "../../dots/.config/quickshell/ii/modules/ii/background/widgets/revolver"
-import "../../dots/.config/quickshell/ii/modules/ii/background/widgets"
-import "../../dots/.config/quickshell/ii/modules/ii/background/widgets/revolver/RevolverStyles.js" as Styles
+import "../../dots/.config/quickshell/Hal/modules/ii/background/widgets/revolver"
+import "../../dots/.config/quickshell/Hal/modules/ii/background/widgets"
+import "../../dots/.config/quickshell/Hal/modules/ii/background/widgets/revolver/RevolverStyles.js" as Styles
 
 // The revolver, driven with real mouse drags against mocked shell modules (tests/qml/mock).
 Item {

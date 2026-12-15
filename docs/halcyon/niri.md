@@ -5,7 +5,7 @@ well as on Hyprland. Pick **niri** at the login screen; Hyprland stays installed
 
 ## What works
 
-- **The Halcyon shell** (Quickshell, `~/.config/quickshell/ii`): bar, sidebars, search, clipboard, notifications,
+- **The Halcyon shell** (Quickshell, `~/.config/quickshell/Hal`): bar, sidebars, search, clipboard, notifications,
   OSDs, wallpaper and its widgets, the theme picker, settings, the lock screen. It starts from niri's config through
   `halcyon-quickshell.service`, as on Hyprland.
 - **The bar's workspaces and window title** follow niri (`services/Niri.qml`, which reads

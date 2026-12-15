@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HALCYON = ROOT / "dots/.config/hypr/hyprland/halcyon"
 SUMMIT = ROOT / "dots/.config/quickshell/Summit"
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 MODEL = ROOT / "tools/summit-importance"
 sys.path.insert(0, str(HALCYON))
 
@@ -144,7 +144,7 @@ class NotificationTests(unittest.TestCase):
         self.assertIn('import "importance.js" as Importance', notifs)
         self.assertIn("if (Prefs.doNotDisturb)", notifs)
         self.assertIn("if (!root.fullscreenInFront())", notifs)
-        self.assertIn("Component.onCompleted: Notifs.count", read("shell.qml"))
+        self.assertIn("Notifs.count;", read("shell.qml"))
 
     def test_the_banner_opens_sideways_under_the_clock_and_fades_after_three_seconds(self):
         banner = read("popups/ImportantBanner.qml")
@@ -413,6 +413,43 @@ class ColourTests(unittest.TestCase):
         for key in ('page.setColour("accent"', 'page.setColour("glass_tone"', 'page.setColour("glass_tint"',
                     '"summit-colors"'):
             self.assertIn(key, page)
+
+
+class SummitRequestsTests(unittest.TestCase):
+    def test_the_edge_only_beside_the_top_bar(self):
+        edge = read("side/EdgeTrigger.qml")
+        self.assertIn("anchors { top: true; right: true }", edge)
+        self.assertIn("implicitHeight: Theme.barHeight + Theme.gap", edge)
+        self.assertNotIn("bottom: true", edge)
+
+    def test_popups_close_with_a_click_outside(self):
+        for name in ("popups/Calendar.qml", "popups/BatteryPopup.qml", "popups/BrightnessPopup.qml"):
+            popup = read(name)
+            self.assertIn("HyprlandFocusGrab {", popup, name)
+            self.assertIn("root.closedAt = Date.now();", popup, name)
+            self.assertIn("Date.now() - root.closedAt < 350", popup, name)
+        bar = read("bar/TopBar.qml")
+        self.assertIn("calendar.toggle()", bar)
+        self.assertIn("batteryPopup.toggle()", bar)
+        self.assertIn("active: root.visible && root.pinned", read("popups/BrightnessPopup.qml"))  # a peek takes no focus
+
+    def test_scrolling_steps_a_notch_at_a_time(self):
+        for name in ("common/BarButton.qml", "common/Slider.qml"):
+            src = read(name)
+            self.assertIn("wheel.pixelDelta.y * 4", src, name)
+            self.assertIn(">= 120", src, name)
+
+    def test_colours_follow_the_wallpaper_and_app(self):
+        tone = read("common/Tone.qml")
+        self.assertIn('"magick", root.wallpaper + "[0]"', tone)
+        self.assertIn("ToplevelManager.activeToplevel?.appId", tone)
+        theme_qml = read("common/Theme.qml")
+        self.assertIn('prefsColors.follow === "theme"', theme_qml)
+        self.assertIn("Tone.hue", theme_qml)
+        page = (II / "modules/settings/SummitConfig.qml").read_text()
+        self.assertIn('page.setColour("follow"', page)
+        pkg = (ROOT / "sdata/dist-arch/illogical-impulse-summit/PKGBUILD").read_text()
+        self.assertIn("  imagemagick\n", pkg)
 
 
 class GameModeTests(unittest.TestCase):

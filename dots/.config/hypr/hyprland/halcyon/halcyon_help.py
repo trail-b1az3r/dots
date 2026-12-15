@@ -34,7 +34,7 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("effects [full|light|off|default]", "show or set how much visual effect themes use"),
         ("effects flip", "mirror pointer effects vertically, if the glass lens trails the pointer upside down"),
         ("refresh", "re-apply Settings > Halcyon to the active theme"),
-        ("cursor [on|off]", "the Halcyon Glass cursor, or upstream's"),
+        ("cursor [on|off]", "the Halcyon cursor, or upstream's"),
         ("cursor size N", "cursor size in pixels (16-96)"),
         ("placement [MODE|--list]", "where a new window opens: golden, golden-plus, golden-plus-dwindle, cursor, stacked, side-by-side or mondrian"),
         ("settings", "open the Settings app"),
@@ -114,6 +114,13 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("weather location wifi|ip|PLACE", "where the weather is for: nearby Wi-Fi (default), your IP only, or a town or \"LAT, LON\""),
         ("weather units metric|imperial", "°C and km/h, or °F and mph"),
         ("weather on|off|auto", "fetch it always, never, or while Summit is the desktop shell (auto, the default)"),
+    ]),
+    ("Protection (AI images and nudity)", [
+        ("protection [on|off]", "run with sudo: cover AI-made images and nudity in every window with the colour around them, "
+                                "or stop; bare, it switches. Discord and Hugging Face are left alone"),
+        ("protection status [--json]", "whether it is on, and the plugin, its detectors and the Firefox extension"),
+        ("protection apply", "make the session match the saved choice, building the plugin if needed (login runs this)"),
+        ("protection install", "let `sudo halcyon` find this command (/usr/local/bin/halcyon; ./setup install does it)"),
     ]),
     ("On the screen", [
         ("osd [avizo|shell|test] [--json]", "which volume and brightness popup is on: Avizo's, or the shell's own"),

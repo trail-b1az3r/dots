@@ -216,7 +216,7 @@ echo "$*" >> '{reload_log}'
         self.assertIn("--user restart halcyon-quickshell.service", actions)
 
     def test_wifi_dialog_imports_qtquick_controls(self):
-        dialog = ROOT / "dots/.config/quickshell/ii/modules/ii/sidebarRight/wifiNetworks/WifiDialog.qml"
+        dialog = ROOT / "dots/.config/quickshell/Hal/modules/ii/sidebarRight/wifiNetworks/WifiDialog.qml"
         source = dialog.read_text()
         self.assertIn("import QtQuick.Controls", source)
         self.assertIn("Flickable {", source)

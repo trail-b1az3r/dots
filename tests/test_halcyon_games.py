@@ -54,7 +54,7 @@ print(table.concat(hl.set, ","))
 
     def test_loaded_at_login_and_the_bar_leaves_games_alone(self):
         self.assertIn('require("hyprland.halcyon.games")', (GAMES.parent / "init.lua").read_text())
-        bar = (ROOT / "dots/.config/quickshell/ii/modules/ii/bar/Bar.qml").read_text()
+        bar = (ROOT / "dots/.config/quickshell/Hal/modules/ii/bar/Bar.qml").read_text()
         self.assertIn("!HyprlandData.isGame(fullscreenWindow)", bar)
         self.assertIn("?.fullscreen === 1", bar, "only a still-maximized window goes back to fullscreen")
 

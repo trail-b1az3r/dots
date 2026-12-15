@@ -21,8 +21,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, TextIO
 
-_RELEASE_VERSION = "2.0.4"
-_RELEASE_CODENAME = "Short Sword"
+_RELEASE_VERSION = "3.0.0"
+_RELEASE_CODENAME = "Iron"
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 try:
     __version__ = (_REPOSITORY_ROOT / "VERSION").read_text(encoding="utf-8").strip()

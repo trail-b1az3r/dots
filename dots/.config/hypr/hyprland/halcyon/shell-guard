@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Halcyon: one desktop shell at a time, and never a frozen one.
+
+    shell-guard takeover PID DIR   the Quickshell shell whose process is PID (in config folder DIR) has just started:
+                                   other instances of the same shell go. Hal, Summit and MacShell run this at start.
+    shell-guard watch              ask the running desktop shell's instance whether it still answers; one that has
+                                   stopped answering is ended so systemd starts it again (halcyon-shell-guard.timer)
+    shell-guard status             what watch would see, without acting
+
+Why: when the shell froze, its windows stayed on screen. Running `qs -c Hal` by hand then started a second shell
+under the frozen one's leftovers, and every key bound to `qs ipc` still went to the old one (Quickshell picks the
+oldest instance), so nothing seemed to work until the frozen one finally died.
+
+Takeover: when the shell was started by its systemd unit, the older instances are stopped (SIGTERM, then SIGKILL if
+they do not go within 3 s: a frozen one cannot). When it was started by hand while the unit runs, the unit is
+restarted instead and the hand-started copy quits, so the shell stays under systemd, which theme switches and
+log-out rely on. The old config name (ii, before 3.0) counts as the same shell as Hal.
+
+Watch: Quickshell answers IPC on its main thread, so an instance that does not answer `qs ipc show` within 6 s is
+frozen. After two misses in a row it gets SIGABRT: systemd-coredump keeps a backtrace (`coredumpctl info quickshell`)
+and the unit's Restart=on-failure starts a fresh shell. Each one is noted in ~/.local/state/halcyon/shell-hangs.log.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "halcyon"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "halcyon"
+HERE = Path(__file__).resolve().parent
+
+# Config folder name -> its systemd unit. ii is the Halcyon shell's name before 3.0.
+UNITS = {"Hal": "halcyon-quickshell.service", "ii": "halcyon-quickshell.service",
+         "Summit": "halcyon-summit.service", "MacShell": "halcyon-macshell.service"}
+SAME = {"ii": "Hal"}
+ANSWER_WITHIN = 6      # seconds for `qs ipc show`
+MISSES_TO_RESTART = 2  # in a row, at the timer's pace (every 15 s)
+GRACE = 3              # seconds between SIGTERM and SIGKILL
+
+
+def run(command, timeout=10):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def shell_of(config_path):
+    """'Hal' for .../quickshell/Hal/shell.qml (or .../ii/...), else the folder's name."""
+    name = Path(config_path).parent.name
+    return SAME.get(name, name)
+
+
+def instances():
+    done = run(["qs", "list", "--all", "--json"])
+    if not done or done.returncode != 0:
+        return []
+    try:
+        listed = json.loads(done.stdout or "[]")
+    except ValueError:
+        return []
+    return [i for i in listed if isinstance(i, dict) and isinstance(i.get("pid"), int)]
+
+
+def main_pid(unit):
+    done = run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit])
+    try:
+        return int(done.stdout.strip()) if done and done.returncode == 0 else 0
+    except ValueError:
+        return 0
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def stop(pids):
+    pids = [p for p in pids if alive(p)]
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    end = time.monotonic() + GRACE
+    while time.monotonic() < end and any(alive(p) for p in pids):
+        time.sleep(0.1)
+    for pid in pids:
+        if alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+def takeover(me, folder):
+    shell = SAME.get(Path(folder).name, Path(folder).name)
+    others = [i["pid"] for i in instances() if i["pid"] != me and shell_of(i.get("config_path", "")) == shell]
+    if not others:
+        return 0
+    unit = UNITS.get(shell)
+    managed = main_pid(unit) if unit else 0
+    if managed and managed != me and managed in others:
+        # Started by hand while the unit runs: the unit's shell is the one to keep, restarted fresh (it may be the
+        # frozen one). Strays the unit doesn't own go too, and so does this copy.
+        stop([p for p in others if p != managed])
+        run(["systemctl", "--user", "restart", "--no-block", unit])
+        print(f"{shell}: restarting {unit} rather than running a second shell")
+        os.kill(me, signal.SIGTERM)
+        return 0
+    stop(others)
+    print(f"{shell}: replaced {len(others)} older instance(s)")
+    return 0
+
+
+def running_unit():
+    desktop_shell = HERE / "desktop-shell"
+    done = run([str(desktop_shell), "unit"]) if desktop_shell.is_file() else None
+    unit = done.stdout.strip() if done and done.returncode == 0 else "halcyon-quickshell.service"
+    return unit if unit in UNITS.values() else None  # Noctalia is not Quickshell's
+
+
+def answers(pid):
+    done = run(["qs", "ipc", "--pid", str(pid), "show"], timeout=ANSWER_WITHIN)
+    return done is not None and done.returncode == 0
+
+
+def note(line):
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "shell-hangs.log").open("a", encoding="utf-8") as log:
+        log.write(f"{datetime.now().isoformat(timespec='seconds')} {line}\n")
+
+
+def watch(act=True):
+    unit = running_unit()
+    pid = main_pid(unit) if unit else 0
+    if not pid:
+        print("no Quickshell desktop shell is running")
+        return 0
+    misses_file = RUNTIME / f"shell-guard-{unit}"
+    ok = answers(pid)
+    if not act:
+        print(f"{unit} (pid {pid}): {'answers' if ok else 'does not answer'}")
+        return 0 if ok else 1
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    if ok:
+        misses_file.unlink(missing_ok=True)
+        return 0
+    try:
+        seen, misses = misses_file.read_text().split()
+        misses = int(misses) + 1 if int(seen) == pid else 1
+    except (OSError, ValueError):
+        misses = 1
+    if misses < MISSES_TO_RESTART:
+        misses_file.write_text(f"{pid} {misses}\n")
+        return 0
+    misses_file.unlink(missing_ok=True)
+    note(f"{unit} pid {pid} stopped answering; restarted (backtrace: coredumpctl info {pid})")
+    try:
+        os.kill(pid, signal.SIGABRT)
+    except OSError:
+        return 0
+    time.sleep(GRACE)
+    if alive(pid):
+        os.kill(pid, signal.SIGKILL)
+    print(f"{unit}: pid {pid} was frozen and has been restarted")
+    return 0
+
+
+def main(argv):
+    if len(argv) == 3 and argv[0] == "takeover" and argv[1].isdigit():
+        return takeover(int(argv[1]), argv[2])
+    if argv == ["watch"]:
+        return watch()
+    if argv == ["status"]:
+        return watch(act=False)
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

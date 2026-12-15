@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 import qs.modules.common
-import "../../dots/.config/quickshell/ii/modules/ii/bar"
+import "../../dots/.config/quickshell/Hal/modules/ii/bar"
 
 // A bar group in each corner style: a rounded box inside the bar, or (Islands) a pill of its own with a shadow.
 Item {

@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/ii"
+II = Path(__file__).resolve().parent.parent / "dots/.config/quickshell/Hal"
 INDEX = II / "modules/settings/SettingsIndex.js"
 SETTINGS = (II / "settings.qml").read_text()
 

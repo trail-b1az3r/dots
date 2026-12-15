@@ -74,6 +74,8 @@ require("hyprland.halcyon.desk")
 require("hyprland.halcyon.gamemode")
 -- The super battery saver, last, so its animations, blur and shadows win (halcyon saver).
 require("hyprland.halcyon.saver")
+-- Protection (sudo halcyon protection): the AI-image and nudity blocker, while it is on (protection.lua).
+require("hyprland.halcyon.protection")
 
 -- How new windows are placed, from Settings > Interface > Windows (halcyon-theme placement).
 local placementFile = stateHome .. "/halcyon/placement.lua"
@@ -81,7 +83,7 @@ if is_file_exists(placementFile) then
     dofile(placementFile)
 end
 
--- The Halcyon Glass cursor (Settings > Halcyon > Cursor). Upstream sets its
+-- The Halcyon cursor (Settings > Halcyon > Cursor). Upstream sets its
 -- own cursor at startup too, so wait a moment and apply ours after it.
 hl.on("hyprland.start", function()
     hl.exec_cmd("sleep 1 && $HOME/.config/hypr/hyprland/halcyon/halcyon-theme cursor apply")
@@ -135,6 +137,8 @@ hl.on("hyprland.start", function()
         -- The desktop shell: the Halcyon shell, or MacShell under the Liquid Glass theme (halcyon/desktop-shell).
         "$HOME/.config/hypr/hyprland/halcyon/desktop-shell restart; " ..
         "systemctl --user restart halcyon-gpu-guard.service halcyon-resume.service; " ..
+        -- A frozen shell is restarted rather than left on screen (halcyon/shell-guard).
+        "systemctl --user restart halcyon-shell-guard.timer; " ..
         -- OLED care, when on: hyproled's shader (its file in /dev/shm is gone after a reboot) and the timer that moves
         -- the dimmed pixels.
         "$HOME/.config/hypr/hyprland/halcyon/halcyon_oled.py apply >/dev/null 2>&1; " ..

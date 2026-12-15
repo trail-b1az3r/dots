@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.common
 
 // This month, with today marked; scroll or the arrows to move between months. Opens under the clock.
@@ -14,6 +15,23 @@ PopupWindow {
     color: "transparent"
     implicitWidth: 300
     implicitHeight: body.implicitHeight
+
+    // A click anywhere else closes it. The click that lands on the bar button that opened it closes it too, rather
+    // than opening it again: toggle() ignores a toggle right after the grab let go.
+    property double closedAt: 0
+    function toggle() {
+        if (!root.visible && Date.now() - root.closedAt < 350)
+            return;
+        root.visible = !root.visible;
+    }
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.visible
+        onCleared: {
+            root.closedAt = Date.now();
+            root.visible = false;
+        }
+    }
 
     onVisibleChanged: {
         if (!visible)

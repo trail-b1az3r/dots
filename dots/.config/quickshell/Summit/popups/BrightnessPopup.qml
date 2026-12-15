@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.common
 import qs.services
 
@@ -30,8 +31,22 @@ PopupWindow {
             away.restart();
     }
     function toggle() {
+        if (!root.visible && Date.now() - root.closedAt < 350)
+            return;
         root.pinned = !root.visible || !root.pinned;
         root.visible = root.pinned;
+    }
+    // Opened by a click, a click anywhere else closes it (the button's own click too: toggle() ignores a toggle right
+    // after the grab let go). Shown by a scroll, it takes no focus, so typing carries on in the window underneath.
+    property double closedAt: 0
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.visible && root.pinned
+        onCleared: {
+            root.closedAt = Date.now();
+            root.pinned = false;
+            root.visible = false;
+        }
     }
     Timer {
         id: away

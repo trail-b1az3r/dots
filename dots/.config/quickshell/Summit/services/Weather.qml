@@ -51,6 +51,7 @@ Singleton {
 
     FileView {
         path: root.cacheFile
+        printErrors: false // no forecast fetched yet: the bar just shows none
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

@@ -13,6 +13,7 @@ QtObject {
         property color colTertiary: "#ffb0d6"
     }
     property bool squareBar: false
+    readonly property string halcyonLook: Config.options.halcyon.look || Config.options.halcyon.theme
     property QtObject sizes: QtObject {
         property real baseBarHeight: 40
         property real baseVerticalBarWidth: 46

@@ -34,11 +34,12 @@ On top of that, Halcyon adds:
 | **Glass panels** | Shell transparency is on by default. It can still be turned off in Settings. |
 | **Softer layout** | Wider gaps, rounder corners, deeper blur (popups too), a softer shadow. |
 | **Wallpapers** | The hyperNeo fire wallpaper is the default. It and the three Halcyon wallpapers are copied into `~/Pictures/Wallpapers`, where the wallpaper picker looks. |
-| **Themes** | Nine hand-made themes: HyperNeo, Star Rail, Shattered Glass, Fractured Glass, Red Sun, After ICEY, Manga Ink, Manga Ink Dark and Silence, icon packs for the anime ones, and rules for what changes when the theme switches. [More below.](#themes) |
+| **Themes** | Hand-made themes: Default, HyperNeo, HyperNeo v2, Star Rail, Liquid Glass, Neumorph, Red Sun, After ICEY, Manga Ink, Manga Ink Dark, Sword Art Online and Silence, glass templates for your own, icon packs for the anime ones, and rules for what changes when the theme switches. [More below.](#themes) |
 | **Voice assistant** | Press `Super + Shift + Space` and speak. It answers aloud and can run the desktop. [More below.](#voice-assistant) |
 | **Browser themes** | Firefox and Chromium take the desktop's colours, from a theme or the wallpaper. [More below.](#browsers) |
 | **Server mode** | One button in **Settings > Halcyon**: no suspend, no automatic lock or screen blanking, until you stop it. [More below.](#server-mode) |
-| **Settings** | One Settings window at a time: opening it again brings it to the monitor you are on. **Search** at the top (`Ctrl + F`) finds any setting on any page by its name or what it does, and takes you to it (its section opened, the setting outlined); `qs -p ~/.config/quickshell/ii/settings.qml ipc call settings reveal "wall"` does the same from a script. Every section folds shut with a click on its title, and stays that way. |
+| **Settings** | One Settings window at a time: opening it again brings it to the monitor you are on. **Search** at the top (`Ctrl + F`) finds any setting on any page by its name or what it does, and takes you to it (its section opened, the setting outlined); `qs -p ~/.config/quickshell/Hal/settings.qml ipc call settings reveal "wall"` does the same from a script. Every section folds shut with a click on its title, and stays that way. |
+| **Protection** | `sudo halcyon protection` covers AI-made images and nudity in every window with the colour around them. Discord and Hugging Face are left alone. [More below.](#protection) |
 | **Keybinds** | Extra shortcuts, listed below. They only use key combinations upstream leaves free. |
 | **hyprland-plus** | The compositor is [hyprland-plus](https://github.com/trail-b1az3r/hyprland-plus): Hyprland 0.57.0 with mini windows, superposition windows, plustile windows and a drag fix. [More below.](#hyprland-plus) |
 
@@ -131,6 +132,8 @@ Halcyon additions. Its own README describes each one. The desktop uses:
   size from then on. See [Plus Tiles](#plus-tiles) below.
 - **Drag fix**: a tiled window keeps the grab point when it floats during a drag, so it does not jump.
   The drag guide tints the tile a dropped window would swap with.
+- **Floating edges**: drag any edge or corner of a floating window to resize it (0.57.2.p8's
+  `plus:resize_floating_edges`). Tiled windows don't do this, so the gaps between them stay gaps.
 
 The settings are in `~/.config/hypr/hyprland/halcyon/plus.lua`. They only take effect with the fork.
 
@@ -270,8 +273,6 @@ style, animations, wallpaper and, for some, shell layout and effects:
 |---|---|---|
 | **HyperNeo** | `hyperneo` | macOS-style, in ember and neon on near-black. A menu bar and a dock, squircle windows with deep soft shadows, springy animations, rounded screen corners. |
 | **Star Rail** | `hsr` | Astral gold and lavender on deep-space navy, over a golden rail curving through a nebula. Can show the current banner character. |
-| **Shattered Glass** | `shattered-glass` | Liquid glass: a glass lens follows the pointer, clicks crack the screen, windows turn to frosted glass. Ice blue and prism violet, sharp corners. |
-| **Fractured Glass** | `fractured-glass` | Refraction only, like Apple's Liquid Glass: a squircle glass lens follows the pointer and bends what's behind its rim. No ripples or cracks. Soft blue, lavender and pink over calm fragments of thick glass. |
 | **Red Sun** | `red-sun` | A road at sunset under a red ring. Rose and ember accents over deep dusk violet, rounded windows with warm shadows. The ring is the revolver: spin it and the screen breaks, an eye opens in the sun and finds the car, and the tape rewinds. Wallpaper: *Eclipse* by Alena Aenami (2017), from [wallhaven](https://wallhaven.vip/w/yjl8mk); [buy it here](https://www.artstation.com/marketplace/p/oAol/wallpaper-pack-02). |
 | **After ICEY** | `after-icey` | Silver hair, cyan light and ink-dark navy, over the animated *After ICEY* wallpaper (fan art, by way of [MotionBGs](https://motionbgs.com/after-icey)). `halcyon wallpapers get after-icey` fetches it. |
 | **Manga Ink** | `manga-ink` | Black ink on paper with a blush accent, the whole desktop drawn like a manga page: a light theme whose top bar, side panels, cards and dock are all paper panels in thick ink borders, with hard shadows and screentone, over the animated *Anime Girl x Cat* wallpaper by fw_storm ([DesktopHut](https://www.desktophut.com/anime-girl-x-cat-pl2s)). The site gives the file out from its page: download it there, then `halcyon wallpapers import anime-girl-cat FILE`. |
@@ -281,7 +282,7 @@ style, animations, wallpaper and, for some, shell layout and effects:
 
 ![HyperNeo, Star Rail, Shattered Glass and Fractured Glass, each with its wallpaper, its revolver, and Firefox in its colours](docs/assets/preview-themes.jpg)
 
-<sub>Top: HyperNeo, Star Rail. Bottom: Shattered Glass, Fractured Glass.</sub>
+<sub>Top: HyperNeo, Star Rail. Bottom: the Shattered Glass and Fractured Glass templates.</sub>
 
 ![After ICEY and Manga Ink: the system, music and clock cards as keycaps, and each theme's revolver](docs/assets/preview-anime-themes.jpg)
 
@@ -330,7 +331,7 @@ and the effects level. Without the shell running it falls back to a fuzzel menu.
 
 ```sh
 halcyon list
-halcyon apply shattered-glass
+halcyon apply hyperneo
 halcyon off        # back to wallpaper colours
 halcyon help       # everything else
 ```
@@ -354,8 +355,8 @@ A theme recolours everything, not just the bar:
   seed colour through upstream's own pipeline.
 - **Windows:** gaps, corners, borders, blur, shadows and animations.
 - **Shell layout:** some themes change shell settings too. HyperNeo turns
-  on the dock and restyles the bar, and Shattered Glass makes panels more
-  see-through. These are put back when you leave the theme, except any
+  on the dock and restyles the bar, and Neumorph floats the bar as
+  islands. These are put back when you leave the theme, except any
   you changed yourself in the meantime.
 
 Picking another wallpaper leaves the theme, and colours follow the new
@@ -523,7 +524,7 @@ used to be drawn at 230 px and stretched, which blurred it.
 When a spin starts a game, a shot leaves the drum, a shockwave hits the middle of the screen, and the game's Steam
 art spins in like a chamber turning into place, with its name typed out under LOADING. It goes when the game's window
 opens (at most nine seconds), takes no clicks or keys, and Settings > Revolver > Launch animation turns it off.
-**Preview** there plays it without starting anything (`qs -c ii ipc call revolver preview`).
+**Preview** there plays it without starting anything (`qs -c Hal ipc call revolver preview`).
 
 ![The revolver in each theme](docs/assets/revolver-styles.jpg)
 
@@ -575,7 +576,13 @@ The clock's hands and the weather card take the same colours.
 Settings > Background > Wallpaper: an animated wallpaper (mpvpaper) rests while the screen is locked or a fullscreen
 window covers every monitor, and carries on from the same frame. cava stops while the screen is locked.
 
-**Shattered Glass at `full`** runs a screen shader
+**Glass, from the templates.** Shattered Glass and Fractured Glass are no longer themes of their own, but
+everything they did is still here: make a theme of your own from one (`halcyon custom new --from shattered-glass`
+or `--from fractured-glass`; `halcyon custom templates` lists them), and it keeps their palette, wallpaper,
+windows of frosted glass, icon pack, revolver and screen shader, which you can then change. Someone who had one
+applied keeps it working until they pick another.
+
+**Shattered Glass's shader, at `full`,** runs a screen shader
 (`themes/shaders/shattered-glass.frag`) that treats the screen as a
 pane of glass:
 
@@ -595,7 +602,7 @@ compile-checked and rendered offline, but not yet tried on a real
 display. If the lens looks mirrored vertically,
 `halcyon effects flip` fixes it.
 
-**Fractured Glass at `full`** runs `themes/shaders/liquid-glass.frag`: a
+**Fractured Glass's shader, at `full`,** runs `themes/shaders/liquid-glass.frag`: a
 lens shaped and lit like Apple's Liquid Glass controls. It is a squircle,
 with an almost untouched middle and a rounded bezel that bends light more
 and more towards the edge, so content wraps around the rim. The rim
@@ -606,7 +613,7 @@ size come from Settings > Halcyon > Glass, like Shattered Glass; the
 ripple and edge-fringe switches don't apply to it.
 
 **Native glass.** Hyprland's development version, which comes after
-0.56, adds built-in glass blur materials. When yours has them, HyperNeo and Shattered Glass switch to
+0.56, adds built-in glass blur materials. When yours has them, HyperNeo and the glass themes switch to
 the `acrylic` material automatically, which gives a curved, refracting
 glass edge like macOS's Liquid Glass. On 0.56 they use tuned regular
 blur instead.
@@ -625,9 +632,11 @@ lean into the direction of travel.
 
 ### Cursor
 
-Halcyon has its own cursor, **Halcyon Glass**. It matches the glass
-themes: a dark glass body, a white outline, a blue-to-lavender glint
-inside the rim, and a soft shadow. There are 24 shapes (arrow, hand,
+Halcyon has its own cursor, **Halcyon Cursors** (in Halcyon and in
+Summit). It is plain on purpose: a dark ink body, a crisp white outline
+and a soft shadow, with one accent colour, the blue arc of the busy
+spinner. The hands are drawn as hands, with creases where the fingers
+meet. There are 24 shapes (arrow, hand,
 text, resize arrows, grab, zoom, and more), with an animated spinner for
 busy and progress, covering 117 cursor names in all. It ships in both
 formats: XCursor for X11/XWayland and GTK apps, and hyprcursor for
@@ -642,7 +651,7 @@ halcyon cursor size 32
 ```
 
 Every shape is drawn from scratch in `scripts/make-cursors.py`, which
-rebuilds the theme into `dots/.local/share/icons/Halcyon-Glass`
+rebuilds the theme into `dots/.local/share/icons/Halcyon-Cursors`
 (it needs cairosvg and Pillow).
 
 ### Banners (Star Rail)
@@ -969,6 +978,25 @@ colours follow the theme. Super + Z drops a terminal down from the top of the sc
 one each time; Super + S shows the scratchpad workspace and Super + Alt + S sends a window there. Super + Shift + W
 brings back windows that ended up off every screen (after unplugging a monitor, say); `halcyon lost` lists them.
 
+## When the shell freezes
+
+The Halcyon shell's Quickshell config is called **Hal** (`qs -c Hal`, in
+`~/.config/quickshell/Hal`). Before 3.0 it was `ii`; an update moves the
+old copy to `~/.local/state/halcyon/old-quickshell-ii` and leaves `ii` as
+a link to `Hal`, so `qs -c ii` still works.
+
+Only one copy of a shell runs. Starting it by hand (`qs -c Hal`, or
+`qs -c Summit`) while its service runs restarts the service instead of
+stacking a second shell over the first; a stray older copy is stopped,
+and one that does not stop within 3 seconds is killed.
+
+A shell that freezes is restarted on its own. Every 15 seconds
+`halcyon-shell-guard.timer` asks the running shell (Hal, Summit or
+MacShell) to answer; one that misses twice in a row is ended and its
+service starts a fresh one. Each restart is noted in
+`~/.local/state/halcyon/shell-hangs.log`, and `coredumpctl info quickshell`
+shows where it was stuck. `halcyon/shell-guard status` checks it by hand.
+
 ## Passwords: halcyon.UwU-agent
 
 halcyon.UwU-agent (universal web user [auth]) keeps Wi-Fi and web passwords in one encrypted vault, its key in the
@@ -1070,7 +1098,7 @@ place. Any window can be made mini, tiled or floating, in three ways:
 
 With hyprland-plus, Hyprland does it itself, and a mini window can be dragged anywhere and stays small. On stock
 Hyprland the shell does it (`services/MiniWindows.qml`): the window floats, and glides to a row in the bottom right
-corner. A click on it brings it back, tiled again if it was tiled. `qs -c ii ipc call miniWindows expandAll` brings
+corner. A click on it brings it back, tiled again if it was tiled. `qs -c Hal ipc call miniWindows expandAll` brings
 them all back.
 
 **Minimise all** (the dock's button, or `SUPER + Backspace`) hides every window on the workspace. Press it again to
@@ -1105,11 +1133,11 @@ The bar shows the next event this week ("21:20 Dentist", "Tomorrow 09:30 Standup
 `~/.local/state/quickshell/user/events.json`. From a script:
 
 ```sh
-qs -c ii ipc call calendarEvents add "Dentist" 2026-10-20 14:30
-qs -c ii ipc call calendarEvents addAlarm "Wake up" "" 07:00   # today, with the alarm on
-qs -c ii ipc call alarm stop                    # or snooze, test, status
-qs -c ii ipc call calendarEvents next
-qs -c ii ipc call calendarEvents open ""       # the calendar, on today
+qs -c Hal ipc call calendarEvents add "Dentist" 2026-10-20 14:30
+qs -c Hal ipc call calendarEvents addAlarm "Wake up" "" 07:00   # today, with the alarm on
+qs -c Hal ipc call alarm stop                    # or snooze, test, status
+qs -c Hal ipc call calendarEvents next
+qs -c Hal ipc call calendarEvents open ""       # the calendar, on today
 ```
 
 **Settings > Bar > Halcyon extras** turns off the window buttons or the next event.
@@ -1121,6 +1149,23 @@ qs -c ii ipc call calendarEvents open ""       # the calendar, on today
 For a computer that serves something: **Settings > Halcyon > Server mode > Start server mode** (or `halcyon server
 on`). Until you stop it, nothing suspends (idle, lid, suspend key, or asked for by hand) and the screen never locks
 or blanks by itself. It stays on after a restart. It is a `systemd-inhibit` lock, so `systemd-inhibit --list` shows it.
+
+## Protection
+
+`sudo halcyon protection` turns on a blocker for AI-made images and nudity, and the same command turns it off. While
+it is on, the aiblock Hyprland plugin covers those images in every window with a solid colour taken from around
+them. Discord and Hugging Face are never scanned. The first time, the plugin is built for your Hyprland, and its
+helper installs NudeNet, PyTorch (CPU) and an AI-image detector into `~/.local/share/aiblock` (a few minutes). A
+Firefox extension that does the same inside pages is built next to it.
+
+```sh
+sudo halcyon protection          # on if it is off, off if it is on
+halcyon protection status        # what is on, built and running
+```
+
+The choice is in `/etc/halcyon/protection`, so only root can change it. `./setup install` puts `halcyon` in
+`/usr/local/bin` so `sudo` finds it (`halcyon protection install` on an older install). Settings, the Firefox
+extension and what it can't do: [docs/halcyon/protection.md](docs/halcyon/protection.md).
 
 ## Keybinds
 
@@ -1297,11 +1342,11 @@ not in `hyprland/`. The installer replaces `hyprland/` every time.
 
 Outside that folder, Halcyon changes very little in upstream's files:
 
-- `quickshell/ii/modules/common/Config.qml`: transparency on by default
-- `quickshell/ii/services/FirstRunExperience.qml`: the welcome text
-- `quickshell/ii/assets/images/default_wallpaper.png`: the default wallpaper
-- `quickshell/ii/scripts/colors/switchwall.sh`: one line, so a wallpaper change leaves the active theme
-- `quickshell/ii/modules/common/Config.qml`: the `halcyon` settings, and `settings.qml` plus `modules/settings/HalcyonConfig.qml` for the Halcyon settings page
+- `quickshell/Hal/modules/common/Config.qml`: transparency on by default
+- `quickshell/Hal/services/FirstRunExperience.qml`: the welcome text
+- `quickshell/Hal/assets/images/default_wallpaper.png`: the default wallpaper
+- `quickshell/Hal/scripts/colors/switchwall.sh`: one line, so a wallpaper change leaves the active theme
+- `quickshell/Hal/modules/common/Config.qml`: the `halcyon` settings, and `settings.qml` plus `modules/settings/HalcyonConfig.qml` for the Halcyon settings page
 - `fish/config.fish` and `zshrc.d/dots-hyprland.zsh`: the `halcyon` alias
 - `setup` and `sdata/subcmd-install/`: the wallpaper step, `--skip-wallpapers`, and Halcyon's name in the greeting
 

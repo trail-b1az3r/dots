@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-II = ROOT / "dots/.config/quickshell/ii"
+II = ROOT / "dots/.config/quickshell/Hal"
 NODE = shutil.which("node")
 
 S, C, A, SH, MOD3 = 64, 4, 8, 1, 32

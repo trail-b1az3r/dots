@@ -1,7 +1,7 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-summit
 pkgver=1.0
-pkgrel=6
+pkgrel=7
 pkgdesc='Halcyon: what Summit, the HyperNeo v2 theme shell, needs, and its forecast window (halcyon-forecast)'
 arch=(x86_64 aarch64)
 license=('GPL-3.0-only' 'Apache-2.0' 'OFL-1.1')
@@ -22,6 +22,8 @@ depends=(
   hyprpicker
   hyprshot
   libnotify
+  # Its colours follow the wallpaper and the focused app's icon (common/Tone.qml reads them through ImageMagick)
+  imagemagick
   # The forecast window is an Iced app
   gcc-libs
   libxkbcommon

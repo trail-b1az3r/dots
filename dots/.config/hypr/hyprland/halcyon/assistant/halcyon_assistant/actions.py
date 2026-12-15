@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 THEME_TOOL = HERE.parent.parent / "halcyon-theme"
-THEMES = ["default", "hyperneo", "hyperneo-v2", "hsr", "shattered-glass", "fractured-glass", "liquid-glass", "neumorph", "red-sun", "after-icey", "manga-ink",
+THEMES = ["default", "hyperneo", "hyperneo-v2", "hsr", "liquid-glass", "neumorph", "red-sun", "after-icey", "manga-ink",
           "manga-ink-dark", "sword-art-online", "silence"]
 
 
@@ -56,8 +56,9 @@ ACTIONS = {
         "parameters": _schema({"number": {"type": "integer", "minimum": 1, "maximum": 99}}, ["number"]),
     },
     "apply_theme": {
-        "description": "Switch the Halcyon theme: hyperneo (macOS-style ember and neon), hsr (Star Rail), "
-                       "shattered-glass, fractured-glass (Liquid Glass), red-sun (sunset), after-icey (cyan and silver anime), manga-ink (black ink and blush), manga-ink-dark (the same in negative), sword-art-online (Aincrad at dusk, with the game's menu), silence (black and crimson, a face in the dark), or off (colours from the wallpaper).",
+        "description": "Switch the Halcyon theme: default (illogical-impulse as it comes), hyperneo (macOS-style, in ember), "
+                       "hyperneo-v2 (Summit, the mountains), hsr (Star Rail), liquid-glass (macOS Tahoe glass), "
+                       "neumorph (soft clay), red-sun (sunset), after-icey (cyan and silver anime), manga-ink (black ink and blush), manga-ink-dark (the same in negative), sword-art-online (Aincrad at dusk, with the game's menu), silence (black and crimson, a face in the dark), or off (colours from the wallpaper).",
         "parameters": _schema({"theme": {"type": "string", "enum": THEMES + ["off"]}}, ["theme"]),
     },
     "set_effects": {
