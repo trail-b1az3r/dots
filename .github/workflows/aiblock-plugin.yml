@@ -83,3 +83,37 @@ jobs:
           cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
           make 2>&1 | tee /tmp/build.log
           ls -la aiblock.so
+  hyprctl-lite-layout:
+    name: Arch's hyprland in /usr and hyprland-plus in /usr/local (hyprctl-lite)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arch's hyprland and hyprland-plus's build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git cmake ninja cpio hyprland \
+            aquamarine cairo glib2 glslang hyprcursor hyprgraphics hyprlang hyprutils hyprwire lcms2 libdrm libei libglvnd \
+            libinput libx11 libxcb libxcomposite libxcursor libxfixes libxkbcommon libxrender lua mesa muparser pango pixman re2 \
+            tomlplusplus util-linux-libs wayland wayland-protocols xcb-proto xcb-util xcb-util-errors xcb-util-image xcb-util-keysyms \
+            xcb-util-renderutil xcb-util-wm glaze hyprland-protocols hyprwayland-scanner xorgproto libcanberra
+          pacman -Q hyprland
+          pkg-config --modversion hyprland
+      - name: Build hyprland-plus and install it to /usr/local, as hyprctl-lite does
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/trail-b1az3r/hyprland-plus /tmp/hp
+          cd /tmp/hp
+          cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build build -j"$(nproc)"
+          cmake --install build > /dev/null
+      - name: Build aiblock.so by hand (plain make)
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          make clean; make 2>&1 | tee /tmp/plain.log; ls -la aiblock.so
+      - name: Build aiblock.so with hyprland-plus's headers chosen
+        if: always()
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          make clean; PKG_CONFIG_PATH=/usr/local/share/pkgconfig make 2>&1 | tee /tmp/plus.log; ls -la aiblock.so
+      - name: Errors
+        if: always()
+        run: grep -h "error" /tmp/plain.log /tmp/plus.log | head -30 || true
