@@ -210,11 +210,16 @@ quickshell_apply() {
     qt="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"
     if pacman -Q illogical-impulse-quickshell-git >/dev/null 2>&1 &&
        [[ -f "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git/PKGBUILD" ]]; then
-        local work
-        work="$(mktemp -d)"
-        cp -r "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git/." "$work/"
-        echo "Quickshell: built for another Qt release; rebuilding it for Qt ${qt:-as installed}"
-        in_terminal "Rebuilding Quickshell for Qt ${qt:-as installed}" bash -c "cd $(printf '%q' "$work") && makepkg -Afsi --noconfirm"
+        # Build on disk, not in /tmp (often a small tmpfs), and copy only the recipe's own files: ./setup leaves
+        # src/, pkg/ and a quickshell/ clone beside the PKGBUILD, and a half-copied clone makes makepkg give up.
+        local work="${XDG_CACHE_HOME:-$HOME/.cache}/halcyon/quickshell-build"
+        rm -rf -- "$work"
+        mkdir -p "$work"
+        find "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git" -maxdepth 1 -type f \
+            ! -name '*.pkg.tar*' ! -name '*.log' -exec cp -t "$work" {} +
+        echo "Quickshell: built for another Qt release; rebuilding it for Qt ${qt:-as installed} in $work"
+        in_terminal "Rebuilding Quickshell for Qt ${qt:-as installed}" \
+            bash -c "cd $(printf '%q' "$work") && BUILDDIR=$(printf '%q' "$work") makepkg -Afsic --noconfirm"
     else
         echo "Quickshell: built for another Qt release than ${qt:-the installed one}; rebuild its package"
         notify "Quickshell needs rebuilding" "It was built for another Qt release than ${qt:-the installed one}, which can make it crash. Rebuild your quickshell package (./setup install does it for Halcyon's)." -u normal
