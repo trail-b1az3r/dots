@@ -59,3 +59,27 @@ jobs:
           if PKG_CONFIG_PATH=$root/share/pkgconfig make > /tmp/mixed.log 2>&1; then echo "mixed headers unexpectedly built"; exit 1; fi
           grep -n "error" /tmp/mixed.log | head -15
           grep -q "two Hyprland versions' headers are mixed" /tmp/mixed.log
+  released-package:
+    name: Hyprland Plus release package (as installed from the AUR)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [0.57.2.p8, 0.57.2.p7]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the released hyprland-plus package
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git curl
+          url=https://github.com/trail-b1az3r/hyprland-plus/releases/download/v${{ matrix.version }}
+          curl -fL -o /tmp/hp.pkg.tar.zst "$url/hyprland-plus-${{ matrix.version }}-x86_64.pkg.tar.zst" \
+            || curl -fL -o /tmp/hp.pkg.tar.zst "$url/hyprland-plus-${{ matrix.version }}-libjxl0.12-x86_64.pkg.tar.zst"
+          pacman -U --noconfirm /tmp/hp.pkg.tar.zst
+          g++ --version | head -1
+          pkg-config --modversion hyprland
+      - name: Build aiblock.so with plain make, as by hand
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          make 2>&1 | tee /tmp/build.log
+          ls -la aiblock.so
