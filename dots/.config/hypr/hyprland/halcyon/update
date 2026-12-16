@@ -210,16 +210,16 @@ quickshell_apply() {
     qt="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"
     if pacman -Q illogical-impulse-quickshell-git >/dev/null 2>&1 &&
        [[ -f "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git/PKGBUILD" ]]; then
-        # Build on disk, not in /tmp (often a small tmpfs), and copy only the recipe's own files: ./setup leaves
+        # Build on disk, not in /tmp (often a small tmpfs; the compiler and linker's temporary files too), and copy only the recipe's own files: ./setup leaves
         # src/, pkg/ and a quickshell/ clone beside the PKGBUILD, and a half-copied clone makes makepkg give up.
         local work="${XDG_CACHE_HOME:-$HOME/.cache}/halcyon/quickshell-build"
         rm -rf -- "$work"
-        mkdir -p "$work"
+        mkdir -p "$work/tmp"
         find "$REPO/sdata/dist-arch/illogical-impulse-quickshell-git" -maxdepth 1 -type f \
             ! -name '*.pkg.tar*' ! -name '*.log' -exec cp -t "$work" {} +
         echo "Quickshell: built for another Qt release; rebuilding it for Qt ${qt:-as installed} in $work"
         in_terminal "Rebuilding Quickshell for Qt ${qt:-as installed}" \
-            bash -c "cd $(printf '%q' "$work") && BUILDDIR=$(printf '%q' "$work") makepkg -Afsic --noconfirm"
+            bash -c "cd $(printf '%q' "$work") && BUILDDIR=$(printf '%q' "$work") TMPDIR=$(printf '%q' "$work/tmp") makepkg -Afsic --noconfirm"
     else
         echo "Quickshell: built for another Qt release than ${qt:-the installed one}; rebuild its package"
         notify "Quickshell needs rebuilding" "It was built for another Qt release than ${qt:-the installed one}, which can make it crash. Rebuild your quickshell package (./setup install does it for Halcyon's)." -u normal
@@ -404,7 +404,9 @@ apply() {
                 cp -p "$dest" "$backup/$rel"
             fi
             mkdir -p "$(dirname "$dest")"
-            cp -p "$src" "$dest"
+            # Copy beside it, then rename over it: a running script (this updater too) keeps reading its old copy
+            # instead of the new bytes at its old offset, which bash reports as a syntax error.
+            cp -p "$src" "$dest.halcyon-new" && mv -f "$dest.halcyon-new" "$dest"
         fi
         copied=$((copied + 1))
         [[ "$rel" == .config/hypr/* ]] && hypr_changed=1

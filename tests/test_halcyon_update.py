@@ -215,6 +215,19 @@ echo "$*" >> '{reload_log}'
         self.assertIn("hyprland-reload", actions)
         self.assertIn("--user restart halcyon-quickshell.service", actions)
 
+    def test_apply_replaces_files_instead_of_rewriting_them(self):
+        # A running script (the updater itself) must keep its old copy: rewriting it in place makes bash read new
+        # bytes at its old offset and fail with a syntax error.
+        self.clone()
+        dest = self.home / ".config/halcyon-test/a.txt"
+        before = dest.stat().st_ino
+        self.commit({"dots/.config/halcyon-test/a.txt": "two\n"}, "Two")
+        done = self.run_update("apply", "halcyon")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(dest.read_text(), "two\n")
+        self.assertNotEqual(dest.stat().st_ino, before)
+        self.assertEqual(list(dest.parent.glob("*.halcyon-new")), [])
+
     def test_wifi_dialog_imports_qtquick_controls(self):
         dialog = ROOT / "dots/.config/quickshell/Hal/modules/ii/sidebarRight/wifiNetworks/WifiDialog.qml"
         source = dialog.read_text()
@@ -364,7 +377,7 @@ echo "$*" >> '{reload_log}'
         (self.bin / "pacman").write_text("#!/bin/sh\ncase \"$2\" in qt6-base) echo 'qt6-base 6.12.1-1';; "
                                          "illogical-impulse-quickshell-git) echo 'illogical-impulse-quickshell-git 0.1.0.r1-11';; "
                                          "*) exit 1;; esac\n")
-        (self.bin / "makepkg").write_text(f"#!/bin/sh\necho \"makepkg $* in $(pwd)\" >> {self.qs_log}\n"
+        (self.bin / "makepkg").write_text(f"#!/bin/sh\necho \"makepkg $* in $(pwd) TMPDIR=$TMPDIR\" >> {self.qs_log}\n"
                                           f"ls >> {self.qs_log}\n")
         for name in ("quickshell", "pacman", "makepkg"):
             (self.bin / name).chmod(0o755)
@@ -385,8 +398,8 @@ echo "$*" >> '{reload_log}'
         self.assertIn("rebuilding it for Qt 6.12.1-1", done.stdout)
         log = self.qs_log.read_text()
         work = self.home / ".cache/halcyon/quickshell-build"
-        self.assertIn(f"makepkg -Afsic --noconfirm in {work}", log)   # on disk, not in /tmp
-        self.assertEqual(sorted(p.name for p in work.iterdir()), ["PKGBUILD", "quickshell-check.hook"])
+        self.assertIn(f"makepkg -Afsic --noconfirm in {work} TMPDIR={work}/tmp", log)   # on disk, not in /tmp
+        self.assertEqual(sorted(p.name for p in work.iterdir()), ["PKGBUILD", "quickshell-check.hook", "tmp"])
 
     def test_a_quickshell_that_matches_qt_is_left_alone(self):
         self.fake_quickshell(compatible=True)
