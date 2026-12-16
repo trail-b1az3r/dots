@@ -105,15 +105,12 @@ jobs:
           cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           cmake --build build -j"$(nproc)"
           cmake --install build > /dev/null
-      - name: Build aiblock.so by hand (plain make)
+      - name: Build aiblock.so by hand (plain make takes the Hyprland in PATH, hyprland-plus)
         run: |
           cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
-          make clean; make 2>&1 | tee /tmp/plain.log; ls -la aiblock.so
-      - name: Build aiblock.so with hyprland-plus's headers chosen
-        if: always()
+          command -v Hyprland
+          make clean && make && ls -la aiblock.so
+      - name: Build aiblock.so against Arch's hyprland only
         run: |
           cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
-          make clean; PKG_CONFIG_PATH=/usr/local/share/pkgconfig make 2>&1 | tee /tmp/plus.log; ls -la aiblock.so
-      - name: Errors
-        if: always()
-        run: grep -h "error" /tmp/plain.log /tmp/plus.log | head -30 || true
+          make clean && make HYPRLAND_PC_DIR=/usr/share/pkgconfig && ls -la aiblock.so
