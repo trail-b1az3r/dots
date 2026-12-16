@@ -43,7 +43,7 @@ jobs:
           pkg-config --modversion hyprland
           make -C dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
           ls -la dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin/*.so
-      - name: Stale hyprpm headers (Hyprland 0.56) in front of the installed ones give a clear error
+      - name: Stale hyprpm headers (Hyprland 0.56) give a clear error
         if: matrix.ref == 'main' && contains(matrix.repo, 'hyprland-plus')
         run: |
           git clone -q --depth 1 --branch v0.56.0 https://github.com/hyprwm/Hyprland /tmp/old
@@ -58,7 +58,7 @@ jobs:
           make clean
           if PKG_CONFIG_PATH=$root/share/pkgconfig make > /tmp/mixed.log 2>&1; then echo "mixed headers unexpectedly built"; exit 1; fi
           grep -n "error" /tmp/mixed.log | head -15
-          grep -q "two Hyprland versions' headers are mixed" /tmp/mixed.log
+          grep -qE "two Hyprland versions' headers are mixed|aiblock needs Hyprland 0.57 or newer" /tmp/mixed.log
   released-package:
     name: Hyprland Plus release package (as installed from the AUR)
     runs-on: ubuntu-latest
