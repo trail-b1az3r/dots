@@ -16,6 +16,8 @@ Row {
     signal batteryClicked
 
     // Network: the active connection's kind and Wi-Fi strength (nmcli; nmxcli answers the same on Frontline).
+    // `--rescan no`: a plain `dev wifi` scans whenever the list is 30 s old, and polled every 8 s that kept the card
+    // scanning, which made Wi-Fi slow (most of all on the Surface's Marvell card). The Wi-Fi page scans when opened.
     property string netKind: "none"
     property int wifiSignal: 0
     property string netName: ""
@@ -23,7 +25,7 @@ Row {
         id: net
         command: ["sh", "-c", "c=nmcli; command -v nmxcli >/dev/null && nmxcli -t -f RUNNING general 2>/dev/null | grep -qx running && c=nmxcli; "
             + "$c -t -f TYPE,STATE,CONNECTION device 2>/dev/null | awk -F: '$2==\"connected\"{print $1\":\"$3; exit}'; "
-            + "$c -t -f ACTIVE,SIGNAL dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print \"signal:\"$2; exit}'"]
+            + "$c -t -f ACTIVE,SIGNAL dev wifi list --rescan no 2>/dev/null | awk -F: '$1==\"yes\"{print \"signal:\"$2; exit}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let kind = "none", name = "", signal = 0;
