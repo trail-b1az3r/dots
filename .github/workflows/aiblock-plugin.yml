@@ -43,7 +43,7 @@ jobs:
           pkg-config --modversion hyprland
           make -C dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
           ls -la dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin/*.so
-      - name: Stale hyprpm headers (Hyprland 0.56) in front of the installed ones give a clear error
+      - name: Stale hyprpm headers (Hyprland 0.56) give a clear error
         if: matrix.ref == 'main' && contains(matrix.repo, 'hyprland-plus')
         run: |
           git clone -q --depth 1 --branch v0.56.0 https://github.com/hyprwm/Hyprland /tmp/old
@@ -58,4 +58,59 @@ jobs:
           make clean
           if PKG_CONFIG_PATH=$root/share/pkgconfig make > /tmp/mixed.log 2>&1; then echo "mixed headers unexpectedly built"; exit 1; fi
           grep -n "error" /tmp/mixed.log | head -15
-          grep -q "two Hyprland versions' headers are mixed" /tmp/mixed.log
+          grep -qE "two Hyprland versions' headers are mixed|aiblock needs Hyprland 0.57 or newer" /tmp/mixed.log
+  released-package:
+    name: Hyprland Plus release package (as installed from the AUR)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [0.57.2.p8, 0.57.2.p7]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the released hyprland-plus package
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git curl
+          url=https://github.com/trail-b1az3r/hyprland-plus/releases/download/v${{ matrix.version }}
+          curl -fL -o /tmp/hp.pkg.tar.zst "$url/hyprland-plus-${{ matrix.version }}-x86_64.pkg.tar.zst" \
+            || curl -fL -o /tmp/hp.pkg.tar.zst "$url/hyprland-plus-${{ matrix.version }}-libjxl0.12-x86_64.pkg.tar.zst"
+          pacman -U --noconfirm /tmp/hp.pkg.tar.zst
+          g++ --version | head -1
+          pkg-config --modversion hyprland
+      - name: Build aiblock.so with plain make, as by hand
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          make 2>&1 | tee /tmp/build.log
+          ls -la aiblock.so
+  hyprctl-lite-layout:
+    name: Arch's hyprland in /usr and hyprland-plus in /usr/local (hyprctl-lite)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arch's hyprland and hyprland-plus's build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git cmake ninja cpio hyprland \
+            aquamarine cairo glib2 glslang hyprcursor hyprgraphics hyprlang hyprutils hyprwire lcms2 libdrm libei libglvnd \
+            libinput libx11 libxcb libxcomposite libxcursor libxfixes libxkbcommon libxrender lua mesa muparser pango pixman re2 \
+            tomlplusplus util-linux-libs wayland wayland-protocols xcb-proto xcb-util xcb-util-errors xcb-util-image xcb-util-keysyms \
+            xcb-util-renderutil xcb-util-wm glaze hyprland-protocols hyprwayland-scanner xorgproto libcanberra
+          pacman -Q hyprland
+          pkg-config --modversion hyprland
+      - name: Build hyprland-plus and install it to /usr/local, as hyprctl-lite does
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/trail-b1az3r/hyprland-plus /tmp/hp
+          cd /tmp/hp
+          cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build build -j"$(nproc)"
+          cmake --install build > /dev/null
+      - name: Build aiblock.so by hand (plain make takes the Hyprland in PATH, hyprland-plus)
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          command -v Hyprland
+          make clean && make && ls -la aiblock.so
+      - name: Build aiblock.so against Arch's hyprland only
+        run: |
+          cd dots/.config/hypr/hyprland/halcyon/aiblock/hyprland-plugin
+          make clean && make HYPRLAND_PC_DIR=/usr/share/pkgconfig && ls -la aiblock.so

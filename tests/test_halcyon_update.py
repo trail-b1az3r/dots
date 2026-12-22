@@ -104,7 +104,7 @@ class UpdaterTest(unittest.TestCase):
         return repo
 
     def run_update(self, *args, answer_apply=False):
-        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.home / ".local/state"),
+        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.home / ".local/state"), "XDG_CACHE_HOME": str(self.home / ".cache"),
                "PATH": f"{self.bin}:{os.environ['PATH']}", "NOTIFY_LOG": str(self.notify_log),
                "HALCYON_REMOTE": str(self.upstream), "GIT_CONFIG_GLOBAL": "/dev/null",
                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -214,6 +214,19 @@ echo "$*" >> '{reload_log}'
         actions = reload_log.read_text()
         self.assertIn("hyprland-reload", actions)
         self.assertIn("--user restart halcyon-quickshell.service", actions)
+
+    def test_apply_replaces_files_instead_of_rewriting_them(self):
+        # A running script (the updater itself) must keep its old copy: rewriting it in place makes bash read new
+        # bytes at its old offset and fail with a syntax error.
+        self.clone()
+        dest = self.home / ".config/halcyon-test/a.txt"
+        before = dest.stat().st_ino
+        self.commit({"dots/.config/halcyon-test/a.txt": "two\n"}, "Two")
+        done = self.run_update("apply", "halcyon")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(dest.read_text(), "two\n")
+        self.assertNotEqual(dest.stat().st_ino, before)
+        self.assertEqual(list(dest.parent.glob("*.halcyon-new")), [])
 
     def test_wifi_dialog_imports_qtquick_controls(self):
         dialog = ROOT / "dots/.config/quickshell/Hal/modules/ii/sidebarRight/wifiNetworks/WifiDialog.qml"
@@ -364,7 +377,7 @@ echo "$*" >> '{reload_log}'
         (self.bin / "pacman").write_text("#!/bin/sh\ncase \"$2\" in qt6-base) echo 'qt6-base 6.12.1-1';; "
                                          "illogical-impulse-quickshell-git) echo 'illogical-impulse-quickshell-git 0.1.0.r1-11';; "
                                          "*) exit 1;; esac\n")
-        (self.bin / "makepkg").write_text(f"#!/bin/sh\necho \"makepkg $* in $(pwd)\" >> {self.qs_log}\n"
+        (self.bin / "makepkg").write_text(f"#!/bin/sh\necho \"makepkg $* in $(pwd) TMPDIR=$TMPDIR\" >> {self.qs_log}\n"
                                           f"ls >> {self.qs_log}\n")
         for name in ("quickshell", "pacman", "makepkg"):
             (self.bin / name).chmod(0o755)
@@ -373,13 +386,20 @@ echo "$*" >> '{reload_log}'
         self.fake_quickshell(compatible=False)
         repo = self.clone()
         (repo / "sdata/dist-arch/illogical-impulse-quickshell-git").mkdir(parents=True)
-        (repo / "sdata/dist-arch/illogical-impulse-quickshell-git/PKGBUILD").write_text("pkgname=x\n")
+        recipe = repo / "sdata/dist-arch/illogical-impulse-quickshell-git"
+        (recipe / "PKGBUILD").write_text("pkgname=x\n")
+        (recipe / "quickshell-check.hook").write_text("[Trigger]\n")
+        # What ./setup's own build leaves beside the recipe: none of it may be copied.
+        for leftover in ("src/debug", "pkg/x/usr/src/debug", "quickshell/.git"):
+            (recipe / leftover).mkdir(parents=True)
+        (recipe / "x-1-1-x86_64.pkg.tar.zst").write_text("old package\n")
         done = self.run_update("apply", "halcyon")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("rebuilding it for Qt 6.12.1-1", done.stdout)
         log = self.qs_log.read_text()
-        self.assertIn("makepkg -Afsi --noconfirm", log)
-        self.assertIn("PKGBUILD", log)   # built from a copy of the repository's PKGBUILD
+        work = self.home / ".cache/halcyon/quickshell-build"
+        self.assertIn(f"makepkg -Afsic --noconfirm in {work} TMPDIR={work}/tmp", log)   # on disk, not in /tmp
+        self.assertEqual(sorted(p.name for p in work.iterdir()), ["PKGBUILD", "quickshell-check.hook", "tmp"])
 
     def test_a_quickshell_that_matches_qt_is_left_alone(self):
         self.fake_quickshell(compatible=True)
@@ -397,7 +417,7 @@ echo "$*" >> '{reload_log}'
     def test_halcyon_update_is_a_command(self):
         # `halcyon update apply` used to answer "unknown command 'update'".
         self.clone()
-        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.home / ".local/state"),
+        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.home / ".local/state"), "XDG_CACHE_HOME": str(self.home / ".cache"),
                "PATH": f"{self.bin}:{os.environ['PATH']}", "HALCYON_HYPRCTL_LITE": str(self.lite)}
         done = subprocess.run([sys.executable, str(THEME), "update"], capture_output=True, text=True, env=env, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)

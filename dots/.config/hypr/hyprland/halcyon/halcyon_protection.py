@@ -254,14 +254,24 @@ def headers_info(pc_dir: Path) -> tuple[str, str]:
     return version, commit
 
 
+def path_hyprland_prefix() -> Path | None:
+    """/usr/local for /usr/local/bin/Hyprland: the Hyprland first in PATH, the one a session starts."""
+    found = shutil.which("Hyprland")
+    return Path(found).resolve().parent.parent if found else None
+
+
 def pick_headers() -> Path | None:
-    """The hyprland.pc dir whose headers match the running Hyprland: same commit first, then same x.y.z, then the
-    first in header_dirs() order. Only one set is ever used, because headers from two versions don't build together."""
+    """The hyprland.pc dir whose headers match the running Hyprland: same commit first, then the prefix of the
+    Hyprland in PATH (Arch's hyprland in /usr and hyprland-plus in /usr/local both say 0.57.2), then same x.y.z, then
+    the first in header_dirs() order. Only one set is ever used, because headers from two builds don't compile together."""
     running_version, running_commit = running_hyprland()
+    prefix = path_hyprland_prefix()
     best, best_score = None, -1
     for d in header_dirs():
         version, commit = headers_info(d)
         if running_commit and commit and running_commit[:12] == commit[:12]:
+            score = 3
+        elif prefix and d.parent.parent.resolve() == prefix:
             score = 2
         elif running_version and version == running_version:
             score = 1
@@ -290,7 +300,8 @@ def build_plugin() -> bool:
     shutil.copytree(SOURCE / "hyprland-plugin", build)
     print("building the aiblock plugin for this Hyprland (once, and again after Hyprland updates)…")
     headers = [run(["pkg-config", flag, "hyprland"], env=env).stdout.strip() for flag in ("--modversion", "--variable=prefix")]
-    done = run(["make", "-C", str(build), "all"], timeout=900, env=env)
+    chosen = pick_headers()
+    done = run(["make", "-C", str(build), "all", *([f"HYPRLAND_PC_DIR={chosen}"] if chosen else [])], timeout=900, env=env)
     log(f"== build {wanted_stamp()} with Hyprland headers {' '.join(headers)}\n{done.stdout}{done.stderr}")
     if done.returncode != 0:
         print(f"the aiblock plugin did not build; the compiler's output is in {LOG}", file=sys.stderr)

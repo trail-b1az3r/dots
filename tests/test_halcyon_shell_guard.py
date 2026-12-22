@@ -115,7 +115,7 @@ class UnitsTest(unittest.TestCase):
 class RenameTest(unittest.TestCase):
     def test_the_config_is_called_hal(self):
         self.assertTrue((QS / "Hal/shell.qml").is_file())
-        self.assertFalse((QS / "ii/shell.qml").exists())
+        self.assertFalse((QS / "ii/shell.qml").exists())  # an older checkout may keep the shapes folder
         self.assertIn("qs -c Hal", (UNITS / "halcyon-quickshell.service").read_text())
         self.assertIn('hl.env("qsConfig", "Hal")', (ROOT / "dots/.config/hypr/hyprland/variables.lua").read_text())
 

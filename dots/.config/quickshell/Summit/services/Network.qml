@@ -83,7 +83,7 @@ Singleton {
 
     Process {
         id: state
-        command: ["sh", "-c", root.cli + "echo \"radio:$($c radio wifi)\"; $c -t -f ACTIVE,SIGNAL,SSID dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print \"active:\"$2\":\"substr($0, index($0,$3)); exit}'"]
+        command: ["sh", "-c", root.cli + "echo \"radio:$($c radio wifi)\"; $c -t -f ACTIVE,SIGNAL,SSID dev wifi list --rescan no 2>/dev/null | awk -F: '$1==\"yes\"{print \"active:\"$2\":\"substr($0, index($0,$3)); exit}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let ssid = "", signal = 0;

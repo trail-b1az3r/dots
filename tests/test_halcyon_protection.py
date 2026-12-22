@@ -177,6 +177,14 @@ touch "$2/aiblock.so"
         self.headers(self.data / "hyprpm/headersRoot/share/pkgconfig", self.data / "hyprpm/headersRoot/include", "0.56.0", "0ld")
         self.assertEqual(protection.pick_headers(), system)
 
+    def test_hyprland_in_path_breaks_a_version_tie(self):
+        # Arch's hyprland in /usr and hyprland-plus in /usr/local (hyprctl-lite) both say 0.57.0
+        self.headers(self.root / "usr/share/pkgconfig", self.root / "usr/include", "0.57.0", "arch")
+        local = self.headers(self.root / "usr/local/share/pkgconfig", self.root / "usr/local/include", "0.57.0", "plus")
+        with unittest.mock.patch.object(protection, "SYSTEM_PKGCONFIG", [self.root / "usr/share/pkgconfig", local]), \
+                unittest.mock.patch.object(protection, "path_hyprland_prefix", lambda: self.root / "usr/local"):
+            self.assertEqual(protection.pick_headers(), local)
+
     def test_a_hyprland_update_rebuilds(self):
         self.state.parent.mkdir(parents=True)
         self.state.write_text("on\n")
