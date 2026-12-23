@@ -108,6 +108,7 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("wifi boot", "get the Wi-Fi up now: login runs this (log: ~/.local/state/halcyon/wifi.log)"),
         ("wifi fix [--dry-run]", "the lasting fixes, as root: install and enable NetworkManager, keep the card managed, "
                                  "NetworkManager on iwd when you use iwd, Surface card settings"),
+        ("wifi speed", "Wi-Fi that is connected but slow: measures it with each usual cause out of the way (sudo, 3 minutes)"),
         ("wifi report", "everything about the Wi-Fi in ~/halcyon-wifi-report.txt, to send when it still fails"),
         ("weather [--json]", "the forecast Summit's bar shows, and where it is for (found from nearby Wi-Fi, else your IP)"),
         ("weather update", "find where you are and fetch the forecast now (a timer does it every 30 minutes)"),

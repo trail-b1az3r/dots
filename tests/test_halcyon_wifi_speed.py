@@ -1,0 +1,138 @@
+"""`halcyon wifi speed`: finds what makes connected Wi-Fi slow, and puts every setting back.
+Run: python3 -m unittest discover -s tests"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HALCYON = Path(__file__).resolve().parent.parent / "dots/.config/hypr/hyprland/halcyon"
+sys.path.insert(0, str(HALCYON))
+import halcyon_wifi_speed as speed  # noqa: E402
+
+# Every command the tool runs. Its state is a JSON file; the download is fast only once CAUSE is out of the way.
+FAKE = r'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+name, args = Path(sys.argv[0]).name, sys.argv[1:]
+f = Path(os.environ["FAKE"]); s = json.loads(f.read_text()); sysfs = Path(os.environ["HALCYON_SYSFS"])
+def keep(): f.write_text(json.dumps(s))
+s["log"].append(" ".join([name, *args])); keep()
+if name == "ip": print(json.dumps([{"dst": "default", "gateway": "192.0.2.1", "dev": "wlp1s0", "metric": 600}] if s["up"] else []))
+elif name == "iw" and args[2:] == ["link"]:
+    print(f"Connected to 00:11\n\tSSID: Home: Net\n\tfreq: {5180 if s['band'] == 'a' else 2437}.0\n\tsignal: -48 dBm\n\ttx bitrate: 6.5 MBit/s")
+elif name == "iw" and args[2:4] == ["get", "power_save"]: print("Power save: " + s["ps"])
+elif name == "iw" and args[2:4] == ["set", "power_save"]: s["ps"] = args[4]; keep()
+elif name == "ping": print("\n".join(f"64 bytes: icmp_seq={i} ttl=64 time={5 + i % 3}.0 ms" for i in range(5)))
+elif name == "curl":
+    card = sysfs / "devices/bridge/card"
+    ok = {"ps": s["ps"] == "off", "link": (card / "power/control").read_text() == "on" and (card / "link/l1_aspm").read_text() == "0",
+          "band": s["band"] == "a", "stuck": s["reloaded"], "thermald": not s["thermald"], "none": False}[os.environ["CAUSE"]]
+    print(2500000 if ok else 100000)
+elif name == "nmcli" and "GENERAL.CON-UUID" in args: print("uuid-1")
+elif name == "nmcli" and "FREQ,SSID" in args: print("2437 MHz:Home\\: Net\n5180 MHz:Home\\: Net")
+elif name == "nmcli" and "modify" in args: s["band"] = args[-1]; keep()
+elif name == "nmcli" and "802-11-wireless.band" in args: print(s["band"])
+elif name == "systemctl" and args[-1] == "thermald.service":
+    if args[0] == "is-active": print("active" if s["thermald"] else "inactive")
+    else: s["thermald"] = args[0] == "start"; keep()
+elif name == "modprobe": s["up"] = args[0] != "-r"; s["reloaded"] = True; keep()
+'''
+
+
+class WifiSpeedTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        for name in ("ip", "iw", "ping", "curl", "nmcli", "rfkill", "modprobe", "systemctl", "journalctl"):
+            (self.tmp / "bin").mkdir(exist_ok=True)
+            (self.tmp / "bin" / name).write_text(FAKE)
+            (self.tmp / "bin" / name).chmod(0o755)
+        self.sys = self.tmp / "sys"
+        self.card = self.sys / "devices/bridge/card"
+        for path, text in {"power/control": "auto", "link/l1_aspm": "1", "link/clkpm": "1"}.items():
+            (self.card / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.card / path).write_text(text)
+        (self.sys / "drivers/mwifiex_pcie").mkdir(parents=True)
+        (self.card / "driver").symlink_to(self.sys / "drivers/mwifiex_pcie")
+        net = self.sys / "class/net/wlp1s0"
+        (net / "phy80211").mkdir(parents=True)
+        (net / "device").symlink_to(self.card)
+        rf = self.sys / "class/rfkill/rfkill0"
+        rf.mkdir(parents=True)
+        for name, text in (("type", "bluetooth"), ("soft", "1"), ("hard", "0")):
+            (rf / name).write_text(text)
+        rapl = self.sys / "class/powercap/intel-rapl:0"
+        rapl.mkdir(parents=True)
+        self.limit = rapl / "constraint_0_power_limit_uw"
+        self.limit.write_text("4000000")
+        (rapl / "constraint_0_max_power_uw").write_text("15000000")
+        self.freq = self.sys / "devices/system/cpu/cpu0/cpufreq"
+        self.freq.mkdir(parents=True)
+        (self.freq / "base_frequency").write_text("2600000")
+        (self.freq / "scaling_cur_freq").write_text("3100000")
+        self.fake = self.tmp / "fake.json"
+        (self.tmp / "latency").write_text("")
+
+    def run_tool(self, cause, ps="off"):
+        self.fake.write_text(json.dumps({"ps": ps, "band": "", "up": True, "reloaded": False, "thermald": True, "log": []}))
+        env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "FAKE": str(self.fake), "CAUSE": cause,
+               "HALCYON_SYSFS": str(self.sys), "HALCYON_SPEED_SECONDS": "0.5", "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1",
+               "HALCYON_SPEED_NO_ROOT": "1", "HALCYON_CPU_LATENCY": str(self.tmp / "latency"),
+               "HALCYON_SPEED_REPORT": str(self.tmp / "out.txt")}
+        done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py")], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stderr, "")
+        state = json.loads(self.fake.read_text())
+        # Whatever the cause, everything is as it was.
+        self.assertEqual((state["ps"], state["band"], state["up"], state["thermald"]), (ps, "", True, True))
+        self.assertEqual(self.limit.read_text(), "4000000")
+        self.assertEqual({p: (self.card / p).read_text() for p in ("power/control", "link/l1_aspm", "link/clkpm")},
+                         {"power/control": "auto", "link/l1_aspm": "1", "link/clkpm": "1"})
+        self.assertIn("as it is, again", (self.tmp / "out.txt").read_text())
+        return done.stdout, state["log"]
+
+    def test_it_names_each_cause(self):
+        for cause, name in (("link", "PCIe link and card kept awake"), ("band", "5 GHz"), ("stuck", "driver loaded again"),
+                            ("thermald", "thermald off")):
+            with self.subTest(cause):
+                self.assertIn(f'Found it: "{name}"', self.run_tool(cause)[0])
+
+    def test_power_saving_that_was_left_on(self):
+        out, _ = self.run_tool("ps", ps="on")
+        self.assertIn('Found it: "power saving off"', out)
+
+    def test_no_cause_is_not_guessed(self):
+        self.assertIn("None of these made a clear difference", self.run_tool("none")[0])
+
+    def test_a_processor_that_is_held_back_is_said(self):
+        (self.freq / "scaling_cur_freq").write_text("400000")
+        out, _ = self.run_tool("none")
+        self.assertIn("held back: 400 MHz when busy, where it should keep 2600", out)
+        self.assertIn("power limit 4 W", out)
+        self.assertNotIn("None of these", out)
+
+    def test_bluetooth_that_is_off_is_left_off(self):
+        out, log = self.run_tool("none")
+        self.assertIn("skipped: it is off already", out)
+        self.assertFalse([line for line in log if line.startswith("rfkill")])
+
+    def test_the_band_is_never_saved_to_the_network(self):
+        modify = [line for line in self.run_tool("band")[1] if "connection modify" in line]
+        self.assertTrue(modify)
+        self.assertTrue(all("--temporary" in line for line in modify))
+
+    def test_noise_is_not_a_cause(self):
+        def m(mbps):
+            return {"mbps": mbps}
+        self.assertIsNone(speed.verdict([m(0.8), m(1.5)], {"power saving off": m(3.0)}))
+        self.assertIsNone(speed.verdict([m(0.8), m(18)], {"5 GHz": m(20)}))
+        self.assertEqual(speed.verdict([m(0.8), m(1.1)], {"power saving off": m(12), "5 GHz": m(20)}), "5 GHz")
+
+
+if __name__ == "__main__":
+    unittest.main()

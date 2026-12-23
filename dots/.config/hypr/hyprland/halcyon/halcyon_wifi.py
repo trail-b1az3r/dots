@@ -5,6 +5,7 @@
     halcyon wifi boot       get the Wi-Fi up (Hyprland runs this at login)
     halcyon wifi fix        the lasting fixes, as root (asks for sudo)
     halcyon wifi report     everything above plus NetworkManager's log, in one file to send when it still fails
+    halcyon wifi speed      connected but slow: tries the usual causes one by one and says which it is
     halcyon wifi --json
 
 The shell's network menu and the login use NetworkManager (nmcli). Why a laptop's Wi-Fi can be left off at login,
@@ -598,10 +599,12 @@ def boot_nmx() -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="halcyon wifi", description="Wi-Fi when Hyprland starts.")
-    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report"))
+    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report", "speed"))
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="fix: say what it would do")
     args = parser.parse_args(argv)
+    if args.action == "speed":
+        return subprocess.run([sys.executable, str(HERE / "halcyon_wifi_speed.py")], check=False).returncode
     if nmx_running():
         if args.action == "boot":
             return boot_nmx()
