@@ -1,12 +1,15 @@
 """`halcyon wifi speed`: finds what makes connected Wi-Fi slow, and puts every setting back.
 Run: python3 -m unittest discover -s tests"""
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HALCYON = Path(__file__).resolve().parent.parent / "dots/.config/hypr/hyprland/halcyon"
@@ -175,7 +178,7 @@ class WifiSpeedTest(unittest.TestCase):
         env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "FAKE": str(self.fake), "CAUSE": "none",
                "HALCYON_SYSFS": str(self.sys), "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1", "HALCYON_SPEED_NO_ROOT": "1",
                "HALCYON_GUARD_UNIT": str(self.tmp / "etc/guard.service"), "HALCYON_GUARD_TOOL": str(self.tmp / "lib/tool.py"),
-               "XDG_STATE_HOME": str(self.tmp / "state"), **more}
+               "HALCYON_GUARD_STATE": str(self.tmp / "var/kept.json"), "XDG_STATE_HOME": str(self.tmp / "state"), **more}
         done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py"), "steady", *args], capture_output=True, text=True, env=env, timeout=60)
         self.assertEqual(done.stderr, "")
         return done, json.loads(self.fake.read_text())
@@ -192,6 +195,8 @@ class WifiSpeedTest(unittest.TestCase):
         self.assertFalse([line for line in state["log"] if "NetworkManager" in line])
         self.assertEqual([line for line in state["log"] if " modify " in line],
                          ["nmcli connection modify uuid uuid-1 802-11-wireless.band a"])
+        # The guard looks after it from here, so it can give 2.4 GHz back out of 5 GHz reach.
+        self.assertEqual(json.loads((self.tmp / "var/kept.json").read_text()), {"uuid-1": ""})
         done, state = self.steady("off")
         self.assertEqual((done.returncode, state["band"], state["up"]), (0, "", True))
         self.assertFalse((self.tmp / "etc/guard.service").exists() or (self.tmp / "lib/tool.py").exists())
@@ -201,6 +206,112 @@ class WifiSpeedTest(unittest.TestCase):
         self.assertEqual((done.returncode, state["band"], state["up"]), (1, "", True))
         self.assertIn("put back as it was", done.stdout)
         self.assertEqual(json.loads((self.tmp / "state/halcyon/wifi-5ghz.json").read_text()), {})
+
+    def bands(self, on="2.4", speeds=(1.0,), low=(20, 10), high=(3, 1), crowded=False, signal5=-60, both=True, held="", rate=0,
+              ping=3, metered="no", flags="0 (none)", passes=1):
+        """One network, played through Bands.online. Returns (the band it is held to, the bands it was on, speed tests)."""
+        net = {"held": held, "on": on, "went": [], "tests": 0}
+        def pick():
+            net["on"] = {"a": "5", "bg": "2.4"}.get(net["held"], net["on"])
+        def set_band(uuid, value):
+            net["held"] = value
+            return True
+        def join(uuid):
+            pick()
+            net["went"].append(net["on"])
+        def quick(iface):
+            net["tests"] += 1
+            return speeds[min(net["tests"], len(speeds)) - 1]
+        def run(*cmd, **_):
+            out = ("uuid-1" if "GENERAL.CON-UUID" in cmd else net["held"] if "802-11-wireless.band" in cmd else metered
+                   if "GENERAL.METERED" in cmd else flags)
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        patches = {"run": run, "set_band": set_band, "join": join, "quick_speed": quick, "is_crowded": lambda *_: crowded,
+                   "wait_online": lambda _: ("wlp1s0", "192.0.2.1"), "ROOT_KEPT": self.tmp / "var/kept.json",
+                   "has_band": lambda iface, ssid, is_high: both or is_high == (on == "5"),
+                   "steadiness": lambda *_: low if net["on"] == "2.4" else high,
+                   "link": lambda _: {"ssid": "Home", "freq": 2437 if net["on"] == "2.4" else 5220,
+                                      "signal": "-55 dBm" if net["on"] == "2.4" else f"{signal5} dBm"}}
+        with unittest.mock.patch.multiple(speed, **patches), contextlib.redirect_stdout(io.StringIO()):
+            bands = speed.Bands()
+            for i in range(passes):
+                bands.online(1000 + 30 * i, "wlp1s0", "192.0.2.1", ping, 1, rate)
+        self.assertEqual(list(speed.kept(self.tmp / "var/kept.json")), ["uuid-1"] if net["held"] == "a" and not held else [])
+        return net["held"], net["went"], net["tests"]
+
+    def test_a_slow_network_loses_its_lower_band(self):
+        self.assertEqual(self.bands()[0], "a")
+        self.assertEqual(self.bands(on="5")[0], "a", "it would hop back otherwise")
+        self.assertEqual(self.bands(speeds=(4.8,))[0], "a")
+
+    def test_a_network_that_is_fast_enough_keeps_both(self):
+        self.assertEqual(self.bands(speeds=(4.9,)), ("", [], 1))
+        self.assertEqual(self.bands(speeds=(1.0, 30.0)), ("", [], 2), "one slow moment decides nothing")
+        self.assertEqual(self.bands(speeds=(None,))[0], "", "no answer says nothing about the Wi-Fi")
+        self.assertEqual(self.bands(rate=2_000_000), ("", [], 0), "a download that runs well is test enough")
+
+    def test_the_lower_band_stays_when_5ghz_is_crowded_and_worse(self):
+        for why, high in (("latency", (40, 5)), ("jitter", (10, 60))):
+            for on in ("2.4", "5"):
+                with self.subTest(why, on=on):
+                    self.assertEqual(self.bands(on=on, crowded=True, high=high)[0], "")
+        self.assertEqual(self.bands(crowded=True, high=(3, 1))[0], "a", "crowded, but still the better one")
+        self.assertEqual(self.bands(crowded=False, high=(40, 60))[0], "a", "worse, but not crowded")
+
+    def test_the_lower_band_stays_when_5ghz_does_not_reach(self):
+        self.assertEqual(self.bands(signal5=-82)[0], "")
+        self.assertEqual(self.bands(high=(9999.0, 9999.0))[0], "")
+        self.assertEqual(self.bands(both=False), ("", [], 0))
+
+    def test_the_guard_leaves_alone_what_it_should(self):
+        self.assertEqual(self.bands(held="a"), ("a", [], 0))
+        self.assertEqual(self.bands(metered="yes"), ("", [], 0))
+        self.assertEqual(self.bands(flags="1 (agent-owned)")[:2], ("", []), "it could not join again without the password")
+
+    def test_it_does_not_keep_testing_or_reconnecting(self):
+        self.assertEqual(self.bands(on="5", speeds=(50.0,), passes=2880)[2], 1, "a day on a good network: one test")
+        self.assertLessEqual(self.bands(on="2.4", speeds=(50.0,), passes=2880)[2], 144)
+        self.assertLessEqual(len(self.bands(signal5=-82, passes=2880)[1]), 8, "a day on one that 5 GHz can't help")
+
+    def test_out_of_5ghz_reach_the_lower_band_comes_back(self):
+        kept = self.tmp / "var/kept.json"
+        speed.remember({"uuid-1": ""}, kept)
+        for reach, calls in ((False, 1), (True, 0)):
+            ran = []
+            with unittest.mock.patch.multiple(speed, ROOT_KEPT=kept, join=lambda uuid: None, has_band=lambda i, s, high: reach or not high,
+                                              run=lambda *cmd, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "Home", "")), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                bands = speed.Bands()
+                bands.offline(0)
+                self.assertEqual(ran, [], "not for a moment without Wi-Fi")
+                bands.offline(61)
+            modify = [cmd for cmd in ran if "modify" in cmd]
+            self.assertEqual(len(modify), calls)
+            self.assertTrue(all("--temporary" in cmd for cmd in modify))
+        self.assertEqual(speed.kept(kept), {"uuid-1": ""})
+
+    def test_a_weak_5ghz_gives_the_lower_band_back(self):
+        kept = self.tmp / "var/kept.json"
+        speed.remember({"uuid-1": ""}, kept)
+        for signal, given in ((-82, 1), (-70, 0)):
+            back = []
+            with unittest.mock.patch.multiple(speed, ROOT_KEPT=kept, connection=lambda _: ("uuid-1", "a"), has_band=lambda *_: True,
+                                              link=lambda _: {"ssid": "Home", "freq": 5220, "signal": f"{signal} dBm"},
+                                              give_back=lambda *a: back.append(a)):
+                bands = speed.Bands()
+                for at in (0, 30, 60):
+                    self.assertEqual(back, [])
+                    bands.online(at, "wlp1s0", "192.0.2.1", 3, 1, 0)
+            self.assertEqual(len(back), given)
+
+    def test_crowding(self):
+        def bss(freq, ssid, load=None):
+            return f"BSS 00:11:22:33:44:55(on wlp1s0)\n\tfreq: {freq}.0\n\tSSID: {ssid}\n" + (f"\t\t * channel utilisation: {load}/255\n" if load is not None else "")
+        for why, scan, crowded in (("the router says so", bss(5220, "Home", 230), True), ("the router says not", bss(5220, "Home", 90) + bss(5220, "x") * 20, False),
+                                   ("many neighbours", bss(5220, "Home") + bss(5220, "x") * 10, True), ("elsewhere", bss(5220, "Home") + bss(5745, "x") * 30, False),
+                                   ("only 2.4 GHz is", bss(2437, "Home", 250) + bss(5220, "Home", 20), False)):
+            with self.subTest(why), unittest.mock.patch.object(speed, "run", return_value=subprocess.CompletedProcess([], 0, scan, "")):
+                self.assertEqual(speed.is_crowded("wlp1s0", "Home"), crowded)
 
     def test_noise_is_not_a_cause(self):
         def m(mbps):

@@ -21,6 +21,9 @@ be run by itself: sudo python3 halcyon_wifi_speed.py
     halcyon_wifi_speed.py restart    load the card's driver again now (halcyon wifi restart)
     halcyon_wifi_speed.py guard      do that by itself whenever a Marvell card gets stuck (halcyon-wifi-guard.service,
                                      which `steady` installs for these cards)
+                                     It also keeps a slow network (under 4.9 Mbps) that has two bands to 5 GHz, unless
+                                     5 GHz is extremely crowded and answers worse than 2.4, and gives both back when
+                                     only 2.4 GHz reaches
     halcyon_wifi_speed.py steady     the lasting fix (halcyon wifi steady): that guard, and the network you are on kept
                                      to 5 GHz, so the card stops hopping between the router's two bands
     halcyon_wifi_speed.py steady off undo both
@@ -116,13 +119,18 @@ def band(freq: int) -> str:
     return "2.4 GHz" if 0 < freq < 3000 else "5 GHz" if 3000 < freq < 5925 else "6 GHz" if freq else "unknown band"
 
 
-def has_5ghz(iface: str, ssid: str) -> bool:
-    """Whether the same network is in range at 5 GHz, from the list the card already has."""
-    for line in run("nmcli", "-t", "-f", "FREQ,SSID", "device", "wifi", "list", "--rescan", "auto", "ifname", iface).stdout.splitlines():
+def has_band(iface: str, ssid: str, high: bool) -> bool:
+    """Whether the network is in range at 5 GHz (high) or 2.4 GHz, from the list the card already has."""
+    where = ["ifname", iface] if iface else []
+    for line in run("nmcli", "-t", "-f", "FREQ,SSID", "device", "wifi", "list", "--rescan", "auto", *where).stdout.splitlines():
         freq, _, name = line.partition(":")
-        if re.sub(r"\\(.)", r"\1", name) == ssid and freq.split()[:1] and freq.split()[0].isdigit() and int(freq.split()[0]) > 4900:
+        if re.sub(r"\\(.)", r"\1", name) == ssid and freq.split()[:1] and freq.split()[0].isdigit() and (int(freq.split()[0]) > 4900) == high:
             return True
     return False
+
+
+def has_5ghz(iface: str, ssid: str) -> bool:
+    return has_band(iface, ssid, True)
 
 
 # --- the processor -----------------------------------------------------------------------------------------------------
@@ -368,12 +376,166 @@ def before_it(module: str) -> str:
             f"{count('PM: suspend entry')} suspends, {count('driver_version')} times {module} loaded; kernel {os.uname().release}")
 
 
+SLOW = float(os.environ.get("HALCYON_WIFI_SLOW", 4.9))      # Mbps: under this the lower band goes
+TEST_BYTES = 3_000_000    # a speed test: once on joining a network, then only when something looks wrong
+CROWDED = 0.8             # of the channel's time in use, as the router says: extremely crowded
+CROWD = 10                # or this many other networks on the channel, when the router does not say
+TEST_REST, DECIDED_REST = 600.0, 6 * 3600.0     # seconds between tests, and after a decision to leave both bands on
+AWAY = 60.0               # seconds without Wi-Fi before a network out of 5 GHz reach gets 2.4 GHz back
+
+
+def quick_speed(iface: str) -> float | None:
+    """Mbps of a small download, or None when there was no answer to measure."""
+    out = run("curl", "-sS", "--interface", iface, "-o", os.devnull, "-m", "8", "-r", f"0-{TEST_BYTES - 1}",
+              "-w", "%{size_download} %{time_starttransfer} %{time_total}", DOWNLOAD, timeout=15).stdout.split()
+    try:
+        size, begun, ended = map(float, out)
+    except ValueError:
+        return None
+    return size * 8 / 1e6 / max(0.05, ended - begun) if size else None
+
+
+def steadiness(iface: str, router: str) -> tuple[float, float]:
+    """(latency, jitter) to the router, in ms; a silent one is as bad as can be."""
+    out = run("ping", "-n", "-I", iface, "-i", "0.2", "-c", "15", "-W", "2", router, timeout=30).stdout
+    times = [float(t) for t in re.findall(r"time=([\d.]+)", out)]
+    if len(times) < 5:
+        return 9999.0, 9999.0
+    return statistics.median(times), statistics.mean(abs(b - a) for a, b in zip(times, times[1:]))
+
+
+def is_crowded(iface: str, ssid: str) -> bool:
+    """Whether the 5 GHz channel of this network is extremely crowded, from the scan the card already has."""
+    ours, others, load = set(), [], None
+    for block in re.split(r"^BSS ", run("iw", "dev", iface, "scan", "dump").stdout, flags=re.M)[1:]:
+        freq, name = re.search(r"freq: (\d+)", block), re.search(r"^\s*SSID: (.*)$", block, re.M)
+        if not freq or int(freq.group(1)) < 4900:
+            continue
+        if name and name.group(1).strip() == ssid:
+            ours.add(freq.group(1))
+            used = re.search(r"channel utilisation: (\d+)/255", block)
+            load = max(load or 0, int(used.group(1)) / 255) if used else load
+        else:
+            others.append(freq.group(1))
+    return load >= CROWDED if load is not None else sum(f in ours for f in others) >= CROWD
+
+
+def connection(iface: str) -> tuple[str, str]:
+    """(uuid, band it is held to) of the network in use."""
+    uuid = run("nmcli", "-g", "GENERAL.CON-UUID", "device", "show", iface).stdout.strip()
+    return uuid, run("nmcli", "-g", "802-11-wireless.band", "connection", "show", "uuid", uuid).stdout.strip() if uuid else ""
+
+
+def can_rejoin(uuid: str) -> bool:
+    """The guard has no one to ask for a password: only networks whose password the system has are touched."""
+    flags = run("nmcli", "-g", "802-11-wireless-security.psk-flags,802-1x.password-flags", "connection", "show", "uuid", uuid).stdout
+    return not [f for f in flags.split() if f[:1].isdigit() and f[0] != "0"]
+
+
+def on_band(uuid: str, value: str) -> tuple[str, str]:
+    set_band(uuid, value)
+    join(uuid)
+    return wait_online(RECONNECT)
+
+
+def drop_lower_band(iface: str, router: str, uuid: str) -> bool:
+    """Holds a slow network to 5 GHz. False, with both bands on again, when 5 GHz does not work here, or is extremely
+    crowded and has the worse latency or jitter of the two."""
+    now, kept_it = link(iface), False
+    remember({**kept(ROOT_KEPT), uuid: ""}, ROOT_KEPT)
+    try:
+        low = None
+        if is_crowded(iface, now["ssid"]):
+            if band(now["freq"]) != "2.4 GHz":
+                iface, router = on_band(uuid, "bg")
+            low = steadiness(iface, router) if iface else None
+        iface, router = on_band(uuid, "a")
+        level = re.match(r"-?\d+", link(iface)["signal"]) if iface else None
+        if not level or int(level.group()) <= TOO_WEAK or band(link(iface)["freq"]) != "5 GHz":
+            print(f"{now['ssid']}: slow, but 5 GHz is too weak here; both bands stay on", flush=True)
+            return False
+        high = steadiness(iface, router)
+        if high[0] >= 9999:
+            print(f"{now['ssid']}: slow, but 5 GHz does not work here; both bands stay on", flush=True)
+            return False
+        if low and (high[0] > low[0] or high[1] > low[1]):
+            print(f"{now['ssid']}: slow, but 5 GHz is extremely crowded and worse ({high[0]:.0f} ms, jitter {high[1]:.0f}; "
+                  f"2.4 GHz {low[0]:.0f} ms, jitter {low[1]:.0f}); both bands stay on", flush=True)
+            return False
+        kept_it = True
+        print(f"{now['ssid']}: slow, so 2.4 GHz is off for it now (5 GHz: {high[0]:.0f} ms, jitter {high[1]:.0f})", flush=True)
+        return True
+    finally:
+        if not kept_it:
+            on_band(uuid, "")
+            remember({u: b for u, b in kept(ROOT_KEPT).items() if u != uuid}, ROOT_KEPT)
+
+
+def give_back(uuid: str, ssid: str, why: str) -> None:
+    print(f"{ssid}: {why}, so 2.4 GHz may be used until the next start-up", flush=True)
+    run("nmcli", "connection", "modify", "--temporary", "uuid", uuid, "802-11-wireless.band", "")
+    join(uuid)
+
+
+class Bands:
+    """Looks after the band of the network in use."""
+
+    def __init__(self) -> None:
+        self.joined = ""                          # the network last tested on joining
+        self.next: dict[str, float] = {}          # uuid -> when it may be tested again
+        self.away_since: float | None = None
+        self.weak_since: float | None = None
+
+    def online(self, now: float, iface: str, router: str, ping: float | None, jitter: float, rate: float) -> None:
+        self.away_since = None
+        uuid, held = connection(iface)
+        level = re.match(r"-?\d+", link(iface)["signal"])
+        if held == "a" and uuid in kept(ROOT_KEPT) and level and int(level.group()) <= TOO_WEAK:
+            self.weak_since = self.weak_since if self.weak_since is not None else now
+            if now - self.weak_since >= AWAY and has_band(iface, link(iface)["ssid"], False):
+                self.weak_since = None
+                self.next[uuid] = now + DECIDED_REST
+                give_back(uuid, link(iface)["ssid"], "5 GHz is too weak here")
+            return
+        self.weak_since = None
+        new = uuid != self.joined
+        wrong = ping is None or ping > 30 or jitter > 30 or band(link(iface)["freq"]) == "2.4 GHz"
+        if not uuid or held or rate * 8 / 1e6 >= SLOW or not (new or wrong) or now < self.next.get(uuid, 0):
+            return
+        self.joined = uuid
+        self.next[uuid] = now + TEST_REST
+        if run("nmcli", "-g", "GENERAL.METERED", "device", "show", iface).stdout.startswith("yes"):
+            return
+        current = link(iface)
+        if current["freq"] >= 5925 or not (has_band(iface, current["ssid"], True) and has_band(iface, current["ssid"], False)):
+            return
+        for _ in range(2):                        # twice, so one slow moment decides nothing
+            speed = quick_speed(iface)
+            if speed is None or speed >= SLOW:
+                return
+        if not can_rejoin(uuid) or not drop_lower_band(iface, router, uuid):
+            self.next[uuid] = now + DECIDED_REST
+
+    def offline(self, now: float) -> None:
+        """Out of 5 GHz reach: 2.4 GHz is given back, until the next start-up. Better a slow Wi-Fi than none."""
+        self.away_since = self.away_since if self.away_since is not None else now
+        if now - self.away_since < AWAY:
+            return
+        self.away_since = now
+        for uuid in kept(ROOT_KEPT):
+            ssid = run("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid).stdout.strip()
+            if ssid and has_band("", ssid, False) and not has_band("", ssid, True):
+                give_back(uuid, ssid, "only 2.4 GHz reaches here")
+
+
 def guard() -> int:
-    state = Guard()
+    state, bands = Guard(), Bands()
     print("watching", flush=True)
     while True:
         iface, router = wifi_route()
         module = driver(iface) if iface else ""
+        if not iface:
+            bands.offline(time.monotonic())
         if not module.startswith("mwifiex"):
             state.bad = 0
             time.sleep(EVERY)
@@ -388,6 +550,9 @@ def guard() -> int:
                   f"again. {before_it(module)}", flush=True)
             reload_driver(module)
             wait_online(RECONNECT)
+        elif not state.bad:
+            jitter = statistics.mean(abs(b - a) for a, b in zip(times, times[1:])) if len(times) > 1 else 0.0
+            bands.online(time.monotonic(), iface, router, ping, jitter, c["rate"])
         time.sleep(EVERY_BAD if state.bad else EVERY)
 
 
@@ -423,6 +588,8 @@ Nice=5
 [Install]
 WantedBy=multi-user.target
 """
+# The networks the guard keeps to 5 GHz, and those `steady` handed to it, so it can give 2.4 GHz back.
+ROOT_KEPT = Path(os.environ.get("HALCYON_GUARD_STATE", "/var/lib/halcyon/wifi-5ghz.json"))
 KEPT = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halcyon/wifi-5ghz.json"
 TOO_WEAK = -77            # dBm at 5 GHz: from here 2.4 GHz, which reaches further, is the better band
 
@@ -450,30 +617,40 @@ def install_guard() -> int:
 
 def remove_guard() -> int:
     run("systemctl", "disable", "--now", GUARD)
+    release(ROOT_KEPT)
     for path in (UNIT, TOOL):
         path.unlink(missing_ok=True)
     run("systemctl", "daemon-reload")
     return 0
 
 
-def as_root(what: str) -> bool:
-    command = [sys.executable, str(Path(__file__).resolve()), what]
+def as_root(*what: str) -> bool:
+    command = [sys.executable, str(Path(__file__).resolve()), *what]
     if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
         command.insert(0, "sudo")
     return subprocess.run(command, check=False).returncode == 0
 
 
-def kept() -> dict:
+def kept(path: Path | None = None) -> dict:
     """The networks kept to 5 GHz, and the band each had before."""
     try:
-        return json.loads(KEPT.read_text())
+        found = json.loads((path or KEPT).read_text())
+        return found if isinstance(found, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
-def remember(networks: dict) -> None:
-    KEPT.parent.mkdir(parents=True, exist_ok=True)
-    KEPT.write_text(json.dumps(networks))
+def remember(networks: dict, path: Path | None = None) -> None:
+    path = path or KEPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(networks))
+
+
+def adopt() -> int:
+    """As root: the guard looks after the networks named, which `steady` keeps to 5 GHz."""
+    named = [u for u in sys.argv[2:] if re.fullmatch(r"[0-9A-Za-z-]{1,64}", u)]
+    remember({**kept(ROOT_KEPT), **{u: "" for u in named}}, ROOT_KEPT)
+    return 0
 
 
 def set_band(uuid: str, value: str) -> bool:
@@ -527,9 +704,9 @@ def keep_to_5ghz() -> bool:
     return works
 
 
-def release(rejoin: bool = True) -> None:
+def release(path: Path | None = None, rejoin: bool = True) -> None:
     """Every network kept to 5 GHz may use both bands again."""
-    networks = kept()
+    networks = kept(path)
     iface = wifi_route()[0]
     active = run("nmcli", "-g", "GENERAL.CON-UUID", "device", "show", iface).stdout.strip() if iface else ""
     for uuid, before in networks.items():
@@ -537,7 +714,7 @@ def release(rejoin: bool = True) -> None:
         if rejoin and uuid == active:
             join(uuid)
     if networks:
-        remember({})
+        remember({}, path)
 
 
 def steady(off: bool) -> int:
@@ -556,6 +733,8 @@ def steady(off: bool) -> int:
         guarded = as_root("install-guard")
         print("The guard is on." if guarded else "The guard could not be set up.")
     held = keep_to_5ghz()
+    if guarded and driver(iface).startswith("mwifiex") and kept() and as_root("adopt", *kept()):
+        remember({})
     print("\nTo undo all of this: halcyon wifi steady off")
     return 0 if guarded and held else 1
 
@@ -608,7 +787,8 @@ def main() -> int:
         return steady(off=sys.argv[2:] == ["off"])
     if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
         return subprocess.run(["sudo", sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
-    modes = {"guard": guard, "restart": restart, "install-guard": install_guard, "remove-guard": remove_guard}
+    modes = {"guard": guard, "restart": restart, "install-guard": install_guard, "remove-guard": remove_guard,
+             "adopt": adopt}
     if len(sys.argv) > 1:
         if sys.argv[1] not in modes:
             print(f"unknown: {sys.argv[1]}", file=sys.stderr)
