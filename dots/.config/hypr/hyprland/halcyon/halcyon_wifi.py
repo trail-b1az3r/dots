@@ -5,6 +5,9 @@
     halcyon wifi boot       get the Wi-Fi up (Hyprland runs this at login)
     halcyon wifi fix        the lasting fixes, as root (asks for sudo)
     halcyon wifi report     everything above plus NetworkManager's log, in one file to send when it still fails
+    halcyon wifi speed      connected but slow: tries the usual causes one by one and says which it is
+    halcyon wifi steady     a Surface's lasting fix: a guard for a stuck card, and no hopping between bands (steady off)
+    halcyon wifi restart    load the card's driver again: a stuck card (connected, but crawling) works again
     halcyon wifi --json
 
 The shell's network menu and the login use NetworkManager (nmcli). Why a laptop's Wi-Fi can be left off at login,
@@ -24,6 +27,9 @@ above all a Microsoft Surface, whose Marvell card (the mwifiex_pcie driver) is s
   - On mwifiex cards, NetworkManager's random MAC address while scanning and Wi-Fi power saving make connections
     fail or drop; the linux-surface project's advice is to turn both off for this card. `fix` does that, for this
     card only.
+
+  - A Marvell card gets stuck: it stays connected, but hardly anything comes through until its driver is loaded again.
+    `steady` sets up a guard that notices and does that, and keeps the network to 5 GHz.
 
 `fix` writes /etc/NetworkManager/conf.d/90-halcyon-wifi.conf; delete it (and restart NetworkManager) to undo.
 
@@ -352,6 +358,14 @@ def boot() -> int:
             if run(["nmcli", "-w", "25", "device", "connect", device["device"]], timeout=40).returncode == 0:
                 log("Wi-Fi connected")
                 return 0
+    # Kept to 5 GHz (halcyon wifi steady) but out of its reach: both bands again, rather than no Wi-Fi.
+    import halcyon_wifi_speed
+    if halcyon_wifi_speed.kept():
+        log("no Wi-Fi on 5 GHz alone: the network may use both bands again")
+        halcyon_wifi_speed.release(rejoin=False)
+        if wait_for(lambda: connected(wifi_devices()), WAIT_CONNECT):
+            log("Wi-Fi connected")
+            return 0
     # Last: the last network with a password, the way after a suspend.
     reconnect = HERE / "wifi-reconnect"
     if reconnect.exists():
@@ -405,6 +419,12 @@ def conf_text(report: dict) -> str:
 
 
 def fix(dry_run: bool = False) -> int:
+    # It changes NetworkManager's configuration for a Wi-Fi that doesn't come up. On one that works it can only do harm,
+    # and has: it left a Surface with no Wi-Fi at all.
+    if not dry_run and connected(wifi_devices()):
+        print("The Wi-Fi is connected, so there is nothing for `fix` to do, and nothing was changed. "
+              "Connected but slow? `halcyon wifi speed` finds out why, and `halcyon wifi steady` is for a Surface.")
+        return 0
     if os.geteuid() != 0 and not dry_run:
         # Everything here is system settings: run again as root.
         sudo = shutil.which("sudo")
@@ -598,10 +618,14 @@ def boot_nmx() -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="halcyon wifi", description="Wi-Fi when Hyprland starts.")
-    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report"))
+    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report", "speed", "restart", "steady"))
+    parser.add_argument("off", nargs="?", choices=("off",), help="steady: undo it")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="fix: say what it would do")
     args = parser.parse_args(argv)
+    if args.action in ("speed", "restart", "steady"):
+        extra = [] if args.action == "speed" else [args.action, *(["off"] if args.off else [])]
+        return subprocess.run([sys.executable, str(HERE / "halcyon_wifi_speed.py"), *extra], check=False).returncode
     if nmx_running():
         if args.action == "boot":
             return boot_nmx()

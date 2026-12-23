@@ -940,6 +940,10 @@ a notification says why. Its log is `~/.local/state/halcyon/wifi.log`.
 ```sh
 halcyon wifi          # what NetworkManager sees, and what stands in the way
 halcyon wifi fix      # the lasting fixes, as root (asks for sudo)
+halcyon wifi steady   # a Surface: starts a stuck card again by itself, and stays on 5 GHz (steady off undoes it)
+                      # and turns 2.4 GHz off for any network under 4.9 Mbps that has 5 GHz too
+halcyon wifi restart  # connected, but crawling: starts the card again
+halcyon wifi speed    # finds out why connected Wi-Fi is slow, in about three minutes
 halcyon wifi report   # everything above and NetworkManager's log in ~/halcyon-wifi-report.txt, to send
 ```
 

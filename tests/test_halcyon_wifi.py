@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -182,6 +183,18 @@ class WifiTest(unittest.TestCase):
         self.assertIn("[device]\nwifi.backend=iwd", out, "NetworkManager drives the card through iwd")
         self.assertNotIn("disable", out, "iwd stays on, so the networks it knows stay known")
         self.assertIn("systemctl enable NetworkManager.service", out)
+
+    def test_fix_leaves_a_wifi_that_works_alone(self):
+        # It once took a working Surface off the network for good.
+        self.set_state(running=True, radio=True, devices=[{"device": "wlp1s0", "state": "connected", "connection": "Home"}],
+                       active=["NetworkManager.service"], enabled=["NetworkManager.service"])
+        sys.path.insert(0, str(TOOL.parent))
+        import halcyon_wifi
+        with unittest.mock.patch.object(halcyon_wifi, "wifi_devices", return_value=[{"device": "wlp1s0", "state": "connected", "connection": "Home"}]), \
+                unittest.mock.patch.object(halcyon_wifi, "run") as ran, unittest.mock.patch.object(halcyon_wifi, "CONF", self.conf):
+            self.assertEqual(halcyon_wifi.fix(), 0)
+        ran.assert_not_called()
+        self.assertFalse(self.conf.exists())
 
     def without_networkmanager(self):
         """A PATH with only the fakes, and no nmcli or NetworkManager among them: an iwd-only computer."""
