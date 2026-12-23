@@ -134,6 +134,40 @@ class WifiSpeedTest(unittest.TestCase):
             burn.kill()
             burn.wait()
 
+    def judge(self, guard, checks):
+        """(seconds, ping, lost, bytes a second, signal) of each check -> when the card was restarted."""
+        return [at for at, *rest in checks if guard.judge(at, *rest)]
+
+    def test_the_guard_restarts_the_card_of_the_report(self):
+        # What a stuck Surface Pro 5 measured, and what it did after a restart.
+        stuck = [(1228, 5), (428, 10), (166, 0), (612, 35), (1052, 0)]
+        guard = speed.Guard()
+        self.assertEqual(self.judge(guard, [(i * 10, ping, lost, 9000, -70) for i, (ping, lost) in enumerate(stuck)]), [20])
+        self.assertFalse(guard.judge(900, 2, 3, 9000, -67))
+        self.assertEqual(guard.useless, 0)
+
+    def test_the_guard_leaves_a_card_that_works_or_cannot_alone(self):
+        for why, check in {"works": (3, 0, 9000, -60), "busy with a download": (900, 0, 3e6, -60), "far away": (900, 50, 9000, -84),
+                           "a router that never answers": (None, 100, 9000, -60)}.items():
+            with self.subTest(why):
+                self.assertEqual(self.judge(speed.Guard(), [(i * 10, *check) for i in range(500)]), [])
+        self.assertEqual(self.judge(speed.Guard(), [(i * 10, 900 if i % 3 else 3, 0, 9000, -60) for i in range(500)]), [], "short hiccups")
+
+    def test_the_guard_does_not_keep_restarting_a_card_it_cannot_help(self):
+        restarts = self.judge(speed.Guard(), [(i * 10, 900, 50, 9000, -60) for i in range(8640)])   # a day
+        self.assertLessEqual(len(restarts), 15)
+        self.assertGreaterEqual(min(b - a for a, b in zip(restarts, restarts[1:])), speed.REST)
+
+    def test_restart_loads_the_driver_with_networkmanager_out_of_the_way(self):
+        self.fake.write_text(json.dumps({"ps": "off", "band": "", "up": True, "reloaded": False, "thermald": True, "log": []}))
+        env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "FAKE": str(self.fake), "CAUSE": "none",
+               "HALCYON_SYSFS": str(self.sys), "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1", "HALCYON_SPEED_NO_ROOT": "1"}
+        done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py"), "restart"], capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual([line for line in json.loads(self.fake.read_text())["log"] if line.startswith(("systemctl", "modprobe"))],
+                         ["systemctl stop NetworkManager.service", "modprobe -r mwifiex_pcie", "modprobe mwifiex_pcie",
+                          "systemctl start NetworkManager.service"])
+
     def test_noise_is_not_a_cause(self):
         def m(mbps):
             return {"mbps": mbps}

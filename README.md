@@ -940,6 +940,8 @@ a notification says why. Its log is `~/.local/state/halcyon/wifi.log`.
 ```sh
 halcyon wifi          # what NetworkManager sees, and what stands in the way
 halcyon wifi fix      # the lasting fixes, as root (asks for sudo)
+halcyon wifi restart  # connected, but crawling: starts the card again
+halcyon wifi speed    # finds out why connected Wi-Fi is slow, in about three minutes
 halcyon wifi report   # everything above and NetworkManager's log in ~/halcyon-wifi-report.txt, to send
 ```
 

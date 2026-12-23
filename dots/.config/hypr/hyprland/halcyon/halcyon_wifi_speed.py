@@ -17,6 +17,14 @@ Every setting is put back after its measurement. The Wi-Fi drops for a few secon
 is pings to your router (how steady the radio is; the internet has no part in it) and a download. The results go to
 ~/halcyon-wifi-speed.txt, which has your network's name and no passwords. The file needs nothing but Python, so it can
 be run by itself: sudo python3 halcyon_wifi_speed.py
+
+    halcyon_wifi_speed.py restart    load the card's driver again now (halcyon wifi restart)
+    halcyon_wifi_speed.py guard      do that by itself whenever a Marvell card gets stuck (halcyon-wifi-guard.service,
+                                     which `halcyon wifi fix` installs for these cards)
+
+Stuck: still connected, but pings to the router take a second and downloads crawl. On a Surface Pro 5 (88W8897) that
+was 0.9 Mbps, and 60 Mbps right after its driver was loaded again. What gets the card there isn't known yet, so the
+guard notes what went before (journalctl -u halcyon-wifi-guard).
 """
 
 from __future__ import annotations
@@ -300,6 +308,96 @@ def reload_driver(module: str) -> None:
         run("systemctl", "start", "NetworkManager.service", timeout=60)
 
 
+# --- the guard -------------------------------------------------------------------------------------------------------
+
+GUARD = "halcyon-wifi-guard.service"
+STUCK_PING = 150          # ms to the router and back, the median: a working network takes a few
+STUCK_LOST = 40           # percent of the pings
+WORKING = 250_000         # bytes a second: this much coming through means it works, whatever the pings do under load
+WEAK = -78                # dBm: slow for want of signal, which no restart helps
+IN_A_ROW = 3              # bad checks before the card is restarted
+EVERY, EVERY_BAD = 30.0, 5.0            # seconds between checks, and while they are bad
+REST, LONG_REST = 600.0, 7200.0         # seconds after a restart, and after two that did not help
+
+
+def check(iface: str, router: str) -> dict:
+    counters = [SYS / "class/net" / iface / "statistics" / name for name in ("rx_bytes", "tx_bytes")]
+    before, start = sum(int(read(c) or 0) for c in counters), time.monotonic()
+    pings = run("ping", "-n", "-I", iface, "-i", "0.2", "-c", "8", "-W", "2", router, timeout=20).stdout
+    return {"pings": pings, "rate": (sum(int(read(c) or 0) for c in counters) - before) / max(0.1, time.monotonic() - start)}
+
+
+class Guard:
+    """Decides when a card is stuck. Told of each check, it answers whether to restart the card now."""
+
+    def __init__(self) -> None:
+        self.answered = False     # this router has answered pings well: only then does its silence mean anything
+        self.bad = 0
+        self.useless = 0          # restarts in a row that did not help
+        self.rest_until = 0.0
+
+    def judge(self, now: float, ping: float | None, lost: float, rate: float, signal: int) -> bool:
+        good = ping is not None and ping < STUCK_PING and lost < STUCK_LOST
+        if good or rate >= WORKING:
+            self.answered = self.answered or good
+            self.bad = self.useless = 0
+            return False
+        if signal and signal < WEAK or (ping is None and not self.answered) or now < self.rest_until:
+            self.bad = 0
+            return False
+        self.bad += 1
+        if self.bad < IN_A_ROW:
+            return False
+        self.bad = 0
+        self.useless += 1
+        self.rest_until = now + (LONG_REST if self.useless > 2 else REST)
+        return True
+
+
+def before_it(module: str) -> str:
+    """What happened to the card since start-up, for finding out what gets it stuck."""
+    log = run("journalctl", "-k", "-b", "-q", "--no-pager", "-o", "cat", "-g", "mwifiex|PM: suspend entry").stdout.splitlines()
+    count = lambda *words: sum(any(w in line for w in words) for line in log)
+    return (f"since start-up: {count('associated to bssid')} times joined, {count('failed', 'timeout', 'TIMEOUT')} errors, "
+            f"{count('PM: suspend entry')} suspends, {count('driver_version')} times {module} loaded; kernel {os.uname().release}")
+
+
+def guard() -> int:
+    state = Guard()
+    print("watching", flush=True)
+    while True:
+        iface, router = wifi_route()
+        module = driver(iface) if iface else ""
+        if not module.startswith("mwifiex"):
+            state.bad = 0
+            time.sleep(EVERY)
+            continue
+        c = check(iface, router)
+        times = [float(t) for t in re.findall(r"time=([\d.]+)", c["pings"])]
+        now, ping, lost = link(iface), statistics.median(times) if times else None, 100 * (1 - len(times) / 8)
+        level = re.match(r"-?\d+", now["signal"])
+        if state.judge(time.monotonic(), ping, lost, c["rate"], int(level.group()) if level else 0):
+            slow = f"{ping:.0f} ms to the router" if ping is not None else "the router does not answer"
+            print(f"the card is stuck ({slow}, {lost:.0f}% lost; {band(now['freq'])}, {now['signal']}): loading its driver "
+                  f"again. {before_it(module)}", flush=True)
+            reload_driver(module)
+            wait_online(RECONNECT)
+        time.sleep(EVERY_BAD if state.bad else EVERY)
+
+
+def restart() -> int:
+    names = [n.name for n in sorted((SYS / "class/net").glob("*")) if (n / "phy80211").exists()]
+    module = next((m for m in map(driver, names) if m), "")
+    if not module:
+        print("There is no Wi-Fi card to restart.", file=sys.stderr)
+        return 1
+    print(f"Loading {module} again; the Wi-Fi is back in a few seconds...", flush=True)
+    reload_driver(module)
+    back = wait_online(RECONNECT)[0]
+    print("The Wi-Fi is back." if back else "The Wi-Fi has not come back: restart the computer.")
+    return 0 if back else 1
+
+
 # --- the verdict -----------------------------------------------------------------------------------------------------
 
 FIXES = {
@@ -341,7 +439,9 @@ def details(iface: str) -> None:
 
 def main() -> int:
     if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
-        return subprocess.run(["sudo", sys.executable, str(Path(__file__).resolve())], check=False).returncode
+        return subprocess.run(["sudo", sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
+    if sys.argv[1:] in (["guard"], ["restart"]):
+        return guard() if sys.argv[1] == "guard" else restart()
     missing = [tool for tool in ("iw", "ping", "curl", "ip", "nmcli") if not shutil.which(tool)]
     if missing:
         print("This needs: " + ", ".join(missing) + " (sudo pacman -S iw iputils curl iproute2 networkmanager)", file=sys.stderr)
@@ -356,6 +456,10 @@ def main() -> int:
     module, now = driver(iface), link(iface)
     say(f"{time.strftime('%Y-%m-%d %H:%M')}  {iface} ({module}) on {now['ssid']}, {band(now['freq'])}")
     say("Measuring; about three minutes. Please leave the Wi-Fi alone until it is done.\n")
+    # The guard would restart the card in the middle of this.
+    guarded = run("systemctl", "is-active", GUARD).stdout.strip() == "active"
+    if guarded:
+        run("systemctl", "stop", GUARD)
     baselines, tries = [], {}
     slowed = processor()
 
@@ -412,6 +516,8 @@ def main() -> int:
         say("\nStopped; every setting was put back.")
         return 130
     finally:
+        if guarded:
+            run("systemctl", "start", GUARD)
         save()
     return 0
 

@@ -182,6 +182,7 @@ class WifiTest(unittest.TestCase):
         self.assertIn("[device]\nwifi.backend=iwd", out, "NetworkManager drives the card through iwd")
         self.assertNotIn("disable", out, "iwd stays on, so the networks it knows stay known")
         self.assertIn("systemctl enable NetworkManager.service", out)
+        self.assertIn("systemctl enable halcyon-wifi-guard.service", out, "a Marvell card gets the guard")
 
     def without_networkmanager(self):
         """A PATH with only the fakes, and no nmcli or NetworkManager among them: an iwd-only computer."""
