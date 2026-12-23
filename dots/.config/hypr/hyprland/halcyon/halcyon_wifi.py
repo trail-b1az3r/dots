@@ -6,6 +6,7 @@
     halcyon wifi fix        the lasting fixes, as root (asks for sudo)
     halcyon wifi report     everything above plus NetworkManager's log, in one file to send when it still fails
     halcyon wifi speed      connected but slow: tries the usual causes one by one and says which it is
+    halcyon wifi steady     a Surface's lasting fix: a guard for a stuck card, and no hopping between bands (steady off)
     halcyon wifi restart    load the card's driver again: a stuck card (connected, but crawling) works again
     halcyon wifi --json
 
@@ -28,7 +29,7 @@ above all a Microsoft Surface, whose Marvell card (the mwifiex_pcie driver) is s
     card only.
 
   - A Marvell card gets stuck: it stays connected, but hardly anything comes through until its driver is loaded again.
-    `fix` installs a guard that notices and does that (halcyon-wifi-guard.service, for these cards only).
+    `steady` sets up a guard that notices and does that, and keeps the network to 5 GHz.
 
 `fix` writes /etc/NetworkManager/conf.d/90-halcyon-wifi.conf; delete it (and restart NetworkManager) to undo.
 
@@ -357,6 +358,14 @@ def boot() -> int:
             if run(["nmcli", "-w", "25", "device", "connect", device["device"]], timeout=40).returncode == 0:
                 log("Wi-Fi connected")
                 return 0
+    # Kept to 5 GHz (halcyon wifi steady) but out of its reach: both bands again, rather than no Wi-Fi.
+    import halcyon_wifi_speed
+    if halcyon_wifi_speed.kept():
+        log("no Wi-Fi on 5 GHz alone: the network may use both bands again")
+        halcyon_wifi_speed.release(rejoin=False)
+        if wait_for(lambda: connected(wifi_devices()), WAIT_CONNECT):
+            log("Wi-Fi connected")
+            return 0
     # Last: the last network with a password, the way after a suspend.
     reconnect = HERE / "wifi-reconnect"
     if reconnect.exists():
@@ -409,40 +418,13 @@ def conf_text(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-GUARD_UNIT = Path(os.environ.get("HALCYON_GUARD_UNIT", "/etc/systemd/system/halcyon-wifi-guard.service"))
-# A copy only root can change: a service that runs as root must not run a file from the home folder.
-GUARD_TOOL = Path(os.environ.get("HALCYON_GUARD_TOOL", "/usr/local/lib/halcyon/halcyon_wifi_speed.py"))
-
-
-def guard_text() -> str:
-    return f"""# Written by Halcyon (halcyon wifi fix). To undo: sudo systemctl disable --now halcyon-wifi-guard
-[Unit]
-Description=Restart the Marvell Wi-Fi card when it gets stuck (Halcyon)
-After=NetworkManager.service
-
-[Service]
-ExecStart=/usr/bin/python3 -I {GUARD_TOOL} guard
-Restart=on-failure
-RestartSec=30
-Nice=5
-
-[Install]
-WantedBy=multi-user.target
-"""
-
-
-def install_guard(dry_run: bool) -> list[list[str]]:
-    print(f"writing {GUARD_TOOL} and {GUARD_UNIT}: a stuck Wi-Fi card is restarted by itself")
-    if not dry_run:
-        for path, text in ((GUARD_TOOL, (HERE / "halcyon_wifi_speed.py").read_text(encoding="utf-8")), (GUARD_UNIT, guard_text())):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            path.chmod(0o644)
-    unit = "halcyon-wifi-guard.service"
-    return [["systemctl", "daemon-reload"], ["systemctl", "enable", unit], ["systemctl", "restart", unit]]
-
-
 def fix(dry_run: bool = False) -> int:
+    # It changes NetworkManager's configuration for a Wi-Fi that doesn't come up. On one that works it can only do harm,
+    # and has: it left a Surface with no Wi-Fi at all.
+    if not dry_run and connected(wifi_devices()):
+        print("The Wi-Fi is connected, so there is nothing for `fix` to do, and nothing was changed. "
+              "Connected but slow? `halcyon wifi speed` finds out why, and `halcyon wifi steady` is for a Surface.")
+        return 0
     if os.geteuid() != 0 and not dry_run:
         # Everything here is system settings: run again as root.
         sudo = shutil.which("sudo")
@@ -479,8 +461,6 @@ def fix(dry_run: bool = False) -> int:
         steps.append(["rfkill", "unblock", "wifi"])
     steps.append(["systemctl", "enable", "NetworkManager.service"])
     steps.append(["systemctl", "restart", "NetworkManager.service"])
-    if any(item["driver"] in MWIFIEX for item in report["interfaces"]):
-        steps += install_guard(dry_run)
     for step in steps:
         print("+ " + " ".join(step))
         if not dry_run and run(step, timeout=60).returncode != 0:
@@ -638,12 +618,13 @@ def boot_nmx() -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="halcyon wifi", description="Wi-Fi when Hyprland starts.")
-    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report", "speed", "restart"))
+    parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report", "speed", "restart", "steady"))
+    parser.add_argument("off", nargs="?", choices=("off",), help="steady: undo it")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="fix: say what it would do")
     args = parser.parse_args(argv)
-    if args.action in ("speed", "restart"):
-        extra = ["restart"] if args.action == "restart" else []
+    if args.action in ("speed", "restart", "steady"):
+        extra = [] if args.action == "speed" else [args.action, *(["off"] if args.off else [])]
         return subprocess.run([sys.executable, str(HERE / "halcyon_wifi_speed.py"), *extra], check=False).returncode
     if nmx_running():
         if args.action == "boot":

@@ -20,7 +20,13 @@ be run by itself: sudo python3 halcyon_wifi_speed.py
 
     halcyon_wifi_speed.py restart    load the card's driver again now (halcyon wifi restart)
     halcyon_wifi_speed.py guard      do that by itself whenever a Marvell card gets stuck (halcyon-wifi-guard.service,
-                                     which `halcyon wifi fix` installs for these cards)
+                                     which `steady` installs for these cards)
+    halcyon_wifi_speed.py steady     the lasting fix (halcyon wifi steady): that guard, and the network you are on kept
+                                     to 5 GHz, so the card stops hopping between the router's two bands
+    halcyon_wifi_speed.py steady off undo both
+
+`steady` writes nothing to NetworkManager's configuration, only the band of the one network, and takes that back
+unless the network works with it.
 
 Stuck: still connected, but pings to the router take a second and downloads crawl. On a Surface Pro 5 (88W8897) that
 was 0.9 Mbps, and 60 Mbps right after its driver was loaded again. What gets the card there isn't known yet, so the
@@ -398,6 +404,162 @@ def restart() -> int:
     return 0 if back else 1
 
 
+# --- steady: the lasting fix --------------------------------------------------------------------------------------------
+
+UNIT = Path(os.environ.get("HALCYON_GUARD_UNIT", f"/etc/systemd/system/{GUARD}"))
+# A copy only root can change: a service that runs as root must not run a file from the home folder.
+TOOL = Path(os.environ.get("HALCYON_GUARD_TOOL", "/usr/local/lib/halcyon/halcyon_wifi_speed.py"))
+UNIT_TEXT = f"""# Written by Halcyon (halcyon wifi steady). To undo: halcyon wifi steady off
+[Unit]
+Description=Restart the Marvell Wi-Fi card when it gets stuck (Halcyon)
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I {TOOL} guard
+Restart=on-failure
+RestartSec=30
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
+"""
+KEPT = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halcyon/wifi-5ghz.json"
+TOO_WEAK = -77            # dBm at 5 GHz: from here 2.4 GHz, which reaches further, is the better band
+
+
+def install_guard() -> int:
+    """As root: a card that is stuck now is started again, and the guard is put in place. No setting is changed."""
+    iface, router = wifi_route()
+    if iface:
+        times = [float(t) for t in re.findall(r"time=([\d.]+)", check(iface, router)["pings"])]
+        if times and statistics.median(times) >= STUCK_PING:
+            print("The card is stuck now: starting it again...", flush=True)
+            reload_driver(driver(iface))
+            wait_online(RECONNECT)
+    for path, text in ((TOOL, Path(__file__).read_text(encoding="utf-8")), (UNIT, UNIT_TEXT)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        path.chmod(0o644)
+    for step in (["daemon-reload"], ["enable", GUARD], ["restart", GUARD]):
+        done = run("systemctl", *step)
+        if done.returncode != 0:
+            print(f"systemctl {' '.join(step)} failed: {done.stderr.strip()}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def remove_guard() -> int:
+    run("systemctl", "disable", "--now", GUARD)
+    for path in (UNIT, TOOL):
+        path.unlink(missing_ok=True)
+    run("systemctl", "daemon-reload")
+    return 0
+
+
+def as_root(what: str) -> bool:
+    command = [sys.executable, str(Path(__file__).resolve()), what]
+    if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
+        command.insert(0, "sudo")
+    return subprocess.run(command, check=False).returncode == 0
+
+
+def kept() -> dict:
+    """The networks kept to 5 GHz, and the band each had before."""
+    try:
+        return json.loads(KEPT.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(networks: dict) -> None:
+    KEPT.parent.mkdir(parents=True, exist_ok=True)
+    KEPT.write_text(json.dumps(networks))
+
+
+def set_band(uuid: str, value: str) -> bool:
+    return run("nmcli", "connection", "modify", "uuid", uuid, "802-11-wireless.band", value).returncode == 0
+
+
+def join(uuid: str) -> None:
+    run("nmcli", "-w", str(int(RECONNECT)), "connection", "up", "uuid", uuid, timeout=RECONNECT + 10)
+
+
+def keep_to_5ghz() -> bool:
+    iface, _ = wait_online(RECONNECT)
+    if not iface:
+        print("The Wi-Fi isn't connected: connect to it, then run this again.")
+        return False
+    now = link(iface)
+    uuid = run("nmcli", "-g", "GENERAL.CON-UUID", "device", "show", iface).stdout.strip()
+    if not uuid:
+        print("NetworkManager doesn't run this Wi-Fi, so its band is left as it is.")
+        return False
+    before = run("nmcli", "-g", "802-11-wireless.band", "connection", "show", "uuid", uuid).stdout.strip()
+    if before:
+        print(f"{now['ssid']} is already kept to {'5 GHz' if before == 'a' else '2.4 GHz'}.")
+        return True
+    if band(now["freq"]) != "5 GHz" and not has_5ghz(iface, now["ssid"]):
+        print(f"{now['ssid']} has no 5 GHz in range here, so there is nothing to hop to.")
+        return True
+    print(f"Keeping {now['ssid']} to 5 GHz (the Wi-Fi reconnects)...", flush=True)
+    works = False
+    remember({**kept(), uuid: before})    # first, so that it can be undone whatever happens next
+    try:
+        if not set_band(uuid, "a"):
+            print("NetworkManager didn't allow the change.")
+            return False
+        join(uuid)
+        iface, router = wait_online(RECONNECT)
+        now = link(iface) if iface else {"freq": 0, "signal": ""}
+        level = re.match(r"-?\d+", now["signal"])
+        near = bool(level) and int(level.group()) > TOO_WEAK
+        works = band(now["freq"]) == "5 GHz" and near and "time=" in run(
+            "ping", "-n", "-I", iface, "-i", "0.2", "-c", "10", "-W", "2", router, timeout=30).stdout
+    finally:
+        if not works:
+            print("That didn't work well here, so it is put back as it was.", flush=True)
+            set_band(uuid, before)
+            join(uuid)
+            wait_online(RECONNECT)
+            remember({u: b for u, b in kept().items() if u != uuid})
+    if works:
+        print(f"{now['ssid']} stays on 5 GHz ({now['signal']}).")
+    return works
+
+
+def release(rejoin: bool = True) -> None:
+    """Every network kept to 5 GHz may use both bands again."""
+    networks = kept()
+    iface = wifi_route()[0]
+    active = run("nmcli", "-g", "GENERAL.CON-UUID", "device", "show", iface).stdout.strip() if iface else ""
+    for uuid, before in networks.items():
+        set_band(uuid, before)
+        if rejoin and uuid == active:
+            join(uuid)
+    if networks:
+        remember({})
+
+
+def steady(off: bool) -> int:
+    if off:
+        release()
+        done = as_root("remove-guard")
+        print("Undone: the network may use both bands again, and the guard is gone." if done else "The guard could not be removed.")
+        return 0 if done else 1
+    iface, _ = wifi_route()
+    if not iface:
+        print("The Wi-Fi isn't connected: connect to it, then run this again.", file=sys.stderr)
+        return 1
+    guarded = True
+    if driver(iface).startswith("mwifiex"):
+        print("Setting up the guard that starts a stuck card again (this part needs your password)...", flush=True)
+        guarded = as_root("install-guard")
+        print("The guard is on." if guarded else "The guard could not be set up.")
+    held = keep_to_5ghz()
+    print("\nTo undo all of this: halcyon wifi steady off")
+    return 0 if guarded and held else 1
+
+
 # --- the verdict -----------------------------------------------------------------------------------------------------
 
 FIXES = {
@@ -438,10 +600,20 @@ def details(iface: str) -> None:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["steady"]:
+        for tool in ("iw", "ping", "ip", "nmcli"):
+            if not shutil.which(tool):
+                print(f"This needs {tool}.", file=sys.stderr)
+                return 1
+        return steady(off=sys.argv[2:] == ["off"])
     if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
         return subprocess.run(["sudo", sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
-    if sys.argv[1:] in (["guard"], ["restart"]):
-        return guard() if sys.argv[1] == "guard" else restart()
+    modes = {"guard": guard, "restart": restart, "install-guard": install_guard, "remove-guard": remove_guard}
+    if len(sys.argv) > 1:
+        if sys.argv[1] not in modes:
+            print(f"unknown: {sys.argv[1]}", file=sys.stderr)
+            return 2
+        return modes[sys.argv[1]]()
     missing = [tool for tool in ("iw", "ping", "curl", "ip", "nmcli") if not shutil.which(tool)]
     if missing:
         print("This needs: " + ", ".join(missing) + " (sudo pacman -S iw iputils curl iproute2 networkmanager)", file=sys.stderr)

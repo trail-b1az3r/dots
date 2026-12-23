@@ -35,6 +35,7 @@ elif name == "curl":
 elif name == "nmcli" and "GENERAL.CON-UUID" in args: print("uuid-1")
 elif name == "nmcli" and "FREQ,SSID" in args: print("2437 MHz:Home\\: Net\n5180 MHz:Home\\: Net")
 elif name == "nmcli" and "modify" in args: s["band"] = args[-1]; keep()
+elif name == "nmcli" and "up" in args: s["up"] = not (s["band"] == "a" and os.environ.get("NO5")); keep()
 elif name == "nmcli" and "802-11-wireless.band" in args: print(s["band"])
 elif name == "systemctl" and args[-1] == "thermald.service":
     if args[0] == "is-active": print("active" if s["thermald"] else "inactive")
@@ -167,6 +168,39 @@ class WifiSpeedTest(unittest.TestCase):
         self.assertEqual([line for line in json.loads(self.fake.read_text())["log"] if line.startswith(("systemctl", "modprobe"))],
                          ["systemctl stop NetworkManager.service", "modprobe -r mwifiex_pcie", "modprobe mwifiex_pcie",
                           "systemctl start NetworkManager.service"])
+
+    def steady(self, *args, **more):
+        if not self.fake.exists():
+            self.fake.write_text(json.dumps({"ps": "off", "band": "", "up": True, "reloaded": False, "thermald": True, "log": []}))
+        env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "FAKE": str(self.fake), "CAUSE": "none",
+               "HALCYON_SYSFS": str(self.sys), "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1", "HALCYON_SPEED_NO_ROOT": "1",
+               "HALCYON_GUARD_UNIT": str(self.tmp / "etc/guard.service"), "HALCYON_GUARD_TOOL": str(self.tmp / "lib/tool.py"),
+               "XDG_STATE_HOME": str(self.tmp / "state"), **more}
+        done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py"), "steady", *args], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(done.stderr, "")
+        return done, json.loads(self.fake.read_text())
+
+    def test_steady_sets_up_the_guard_and_stops_the_hopping(self):
+        done, state = self.steady()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual((state["band"], state["up"]), ("a", True))
+        self.assertIn("Home: Net stays on 5 GHz", done.stdout)
+        self.assertEqual((self.tmp / "lib/tool.py").read_text(), (HALCYON / "halcyon_wifi_speed.py").read_text())
+        self.assertIn(f"{self.tmp / 'lib/tool.py'} guard", (self.tmp / "etc/guard.service").read_text())
+        self.assertIn("systemctl enable halcyon-wifi-guard.service", state["log"])
+        # NetworkManager is neither reconfigured nor restarted: only this network's band changes.
+        self.assertFalse([line for line in state["log"] if "NetworkManager" in line])
+        self.assertEqual([line for line in state["log"] if " modify " in line],
+                         ["nmcli connection modify uuid uuid-1 802-11-wireless.band a"])
+        done, state = self.steady("off")
+        self.assertEqual((done.returncode, state["band"], state["up"]), (0, "", True))
+        self.assertFalse((self.tmp / "etc/guard.service").exists() or (self.tmp / "lib/tool.py").exists())
+
+    def test_steady_puts_the_network_back_when_5ghz_does_not_work(self):
+        done, state = self.steady(NO5="1")
+        self.assertEqual((done.returncode, state["band"], state["up"]), (1, "", True))
+        self.assertIn("put back as it was", done.stdout)
+        self.assertEqual(json.loads((self.tmp / "state/halcyon/wifi-5ghz.json").read_text()), {})
 
     def test_noise_is_not_a_cause(self):
         def m(mbps):
