@@ -478,6 +478,24 @@ REPORT_COMMANDS = [
 ]
 
 
+# For Wi-Fi that is connected but slow: the link's rate and retries, power saving, what holds GeoClue open, and the
+# scans made in 40 seconds (a connected, idle desktop should make one or none; each stops traffic for seconds).
+SCAN_WATCH = 40
+
+
+def speed_commands(info: dict) -> list[list[str]]:
+    commands = []
+    for name in [item["interface"] for item in info["interfaces"]]:
+        commands += [["iw", "dev", name, "link"], ["iw", "dev", name, "get", "power_save"],
+                     ["iw", "dev", name, "station", "dump"]]
+    return commands + [
+        ["systemctl", "--no-pager", "--lines=0", "status", "geoclue.service", "bluetooth.service"],
+        ["resolvectl", "--no-pager", "status"],
+        ["journalctl", "-k", "-b", "--no-pager", "-n", "60", "-g", "mwifiex|mlan|firmware wakeup|cfg80211"],
+        ["timeout", str(SCAN_WATCH), "iw", "event", "-t"],
+    ]
+
+
 def report_text() -> str:
     """Everything `halcyon wifi` looks at, the log of the last logins, and what NetworkManager itself says."""
     import io
@@ -493,16 +511,17 @@ def report_text() -> str:
         parts += ["", "## Halcyon's Wi-Fi log", "(none yet: halcyon wifi boot writes it at login)"]
     if CONF.is_file():
         parts += ["", f"## {CONF}", CONF.read_text(encoding="utf-8").rstrip()]
-    for cmd in REPORT_COMMANDS:
+    for cmd in REPORT_COMMANDS + speed_commands(info):
         if not shutil.which(cmd[0]):
             continue
-        done = run(cmd, timeout=20)
+        done = run(cmd, timeout=SCAN_WATCH + 10)
         parts += ["", "## " + " ".join(cmd), (done.stdout + done.stderr).rstrip() or "(nothing)"]
     parts += ["", "## as JSON", json.dumps({**info, "problems": problems(info)}, indent=2)]
     return "\n".join(parts) + "\n"
 
 
 def write_report() -> int:
+    print(f"looking, for about {SCAN_WATCH} seconds (it counts Wi-Fi scans)...")
     REPORT.write_text(report_text(), encoding="utf-8")
     print(f"wrote {REPORT}: send it along with what you saw. (It has no passwords: nmcli and iwd never print them.)")
     return 0
