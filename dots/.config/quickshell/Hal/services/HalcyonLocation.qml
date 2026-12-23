@@ -36,10 +36,19 @@ Singleton {
         root.updated();
     }
 
+    // Asked for once, then let go of (Qt disconnects after one position, a timeout or an error), and again every six
+    // hours. Never `active: true` or start(): GeoClue finds you by scanning Wi-Fi, and scans again 10 seconds after
+    // each scan for as long as anything holds it open. The card leaves its channel to scan, so Wi-Fi gets slow and
+    // requests time out, most of all on a card such as the Surface's Marvell one.
+    Timer {
+        interval: 6 * 60 * 60 * 1000
+        running: Config.ready && !root.setInSettings && position.valid
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: position.update(30000)
+    }
     PositionSource {
         id: position
-        active: !root.setInSettings && valid
-        updateInterval: 30 * 60 * 1000
         onPositionChanged: {
             const coordinate = position.position.coordinate;
             if (!position.position.latitudeValid || !position.position.longitudeValid)

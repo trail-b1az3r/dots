@@ -26,7 +26,7 @@ Singleton {
     property var location: ({
         valid: false,
         lat: 0,
-        lon: 0
+        long: 0
     })
 
     property var data: ({
@@ -125,11 +125,17 @@ Singleton {
         return cityName.trim().split(/\s+/).join('+');
     }
 
-    Component.onCompleted: {
-        if (!root.gpsActive) return;
-        console.info("[WeatherService] Starting the GPS service.");
-        positionSource.start();
+    // The device's place, asked for once and then every three hours, never held open: see HalcyonLocation. GeoClue
+    // scans Wi-Fi every 10 seconds while it is, which slows Wi-Fi down.
+    Timer {
+        interval: 3 * 60 * 60 * 1000
+        running: Config.ready && root.gpsActive && positionSource.valid
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: positionSource.update(20000)
     }
+    // No place to be had: the weather by city (or the IP address) at once, not at the next refresh.
+    onGpsActiveChanged: if (!root.gpsActive) root.getData()
 
     Process {
         id: fetcher
@@ -165,15 +171,13 @@ Singleton {
 
     PositionSource {
         id: positionSource
-        updateInterval: root.fetchInterval
 
         onPositionChanged: {
             // update the location if the given location is valid
             // if it fails getting the location, use the last valid location
             if (position.latitudeValid && position.longitudeValid) {
-                root.location.lat = position.coordinate.latitude;
-                root.location.long = position.coordinate.longitude;
-                root.location.valid = true;
+                // A new object, so what depends on it (the 20-second fallback below) sees the change.
+                root.location = { valid: true, lat: position.coordinate.latitude, long: position.coordinate.longitude };
                 // console.info(`📍 Location: ${position.coordinate.latitude}, ${position.coordinate.longitude}`);
                 root.getData();
                 // if can't get initialized with valid location deactivate the GPS
@@ -185,8 +189,7 @@ Singleton {
 
         onValidityChanged: {
             if (!positionSource.valid) {
-                positionSource.stop();
-                root.location.valid = false;
+                root.location = { valid: false, lat: 0, long: 0 };
                 root.gpsActive = false;
                 Quickshell.execDetached(["notify-send", Translation.tr("Weather Service"), Translation.tr("Cannot find a GPS service. Using the fallback method instead."), "-a", "Shell"]);
                 console.error("[WeatherService] Could not aquire a valid backend plugin.");
@@ -206,7 +209,7 @@ Singleton {
     }
 
     Timer {
-        running: !root.gpsActive
+        running: true
         repeat: true
         interval: root.fetchInterval
         triggeredOnStart: !root.gpsActive
