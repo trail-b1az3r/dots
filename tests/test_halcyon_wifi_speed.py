@@ -81,7 +81,7 @@ class WifiSpeedTest(unittest.TestCase):
     def run_tool(self, cause, ps="off"):
         self.fake.write_text(json.dumps({"ps": ps, "band": "", "up": True, "reloaded": False, "thermald": True, "log": []}))
         env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "FAKE": str(self.fake), "CAUSE": cause,
-               "HALCYON_SYSFS": str(self.sys), "HALCYON_SPEED_SECONDS": "0.5", "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1",
+               "HALCYON_SYSFS": str(self.sys), "HALCYON_PROC": str(self.tmp / "proc"), "HALCYON_SPEED_SECONDS": "0.5", "HALCYON_SPEED_SETTLE": "0", "HALCYON_SPEED_RECONNECT": "1",
                "HALCYON_SPEED_NO_ROOT": "1", "HALCYON_CPU_LATENCY": str(self.tmp / "latency"),
                "HALCYON_SPEED_REPORT": str(self.tmp / "out.txt")}
         done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py")], capture_output=True, text=True, env=env, timeout=60)
@@ -125,6 +125,14 @@ class WifiSpeedTest(unittest.TestCase):
         modify = [line for line in self.run_tool("band")[1] if "connection modify" in line]
         self.assertTrue(modify)
         self.assertTrue(all("--temporary" in line for line in modify))
+
+    def test_a_busy_program_is_named(self):
+        burn = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+        try:
+            self.assertGreater(max(use for use, name in speed.busiest(0.5) if "python" in name), 10)
+        finally:
+            burn.kill()
+            burn.wait()
 
     def test_noise_is_not_a_cause(self):
         def m(mbps):

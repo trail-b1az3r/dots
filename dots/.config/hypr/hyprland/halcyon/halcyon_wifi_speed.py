@@ -34,6 +34,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 SYS = Path(os.environ.get("HALCYON_SYSFS", "/sys"))
+PROC = Path(os.environ.get("HALCYON_PROC", "/proc"))
 DOWNLOAD = os.environ.get("HALCYON_SPEED_URL", "https://geo.mirror.pkgbuild.com/iso/latest/arch/x86_64/airootfs.sfs")
 SECONDS = float(os.environ.get("HALCYON_SPEED_SECONDS", 8))
 SETTLE = float(os.environ.get("HALCYON_SPEED_SETTLE", 2))
@@ -116,7 +117,7 @@ def busiest(seconds: float) -> list[tuple[float, str]]:
     """(percent of one core, name) of the programs that used the most processor time, over a moment."""
     def times() -> dict[str, tuple[int, str]]:
         found = {}
-        for stat in Path("/proc").glob("[0-9]*/stat"):
+        for stat in PROC.glob("[0-9]*/stat"):
             text = read(stat)
             if ")" in text:
                 name, rest = text[text.index("(") + 1:text.rindex(")")], text[text.rindex(")") + 2:].split()
