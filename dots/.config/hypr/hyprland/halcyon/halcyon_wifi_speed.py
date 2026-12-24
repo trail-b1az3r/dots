@@ -26,6 +26,8 @@ be run by itself: sudo python3 halcyon_wifi_speed.py
                                      only 2.4 GHz reaches
     halcyon_wifi_speed.py steady     the lasting fix (halcyon wifi steady): that guard, and the network you are on kept
                                      to 5 GHz, so the card stops hopping between the router's two bands
+    halcyon_wifi_speed.py steady -G 24|5
+                                     the same, keeping it to 2.4 GHz (24) or 5 GHz (5, the default)
     halcyon_wifi_speed.py steady off undo both
 
 `steady` writes nothing to NetworkManager's configuration, only the band of the one network, and takes that back
@@ -661,7 +663,16 @@ def join(uuid: str) -> None:
     run("nmcli", "-w", str(int(RECONNECT)), "connection", "up", "uuid", uuid, timeout=RECONNECT + 10)
 
 
-def keep_to_5ghz() -> bool:
+#: The band names `steady -G` takes, as NetworkManager writes them: 5 GHz is "a", 2.4 GHz is "bg".
+BANDS = {"5": "a", "24": "bg", "2.4": "bg"}
+BAND_NAME = {"a": "5 GHz", "bg": "2.4 GHz"}
+
+
+def keep_to_band(target: str = "a", chosen: bool = False) -> bool:
+    """Keep the network you are on to one band (`target`: "a" for 5 GHz, "bg" for 2.4 GHz), and put it back as it
+    was unless the network works there. A network already kept to a band is left alone, unless the band was chosen
+    (`steady -G`): then it is moved, and `steady off` still gives it the band it had before Halcyon first changed it."""
+    name = BAND_NAME[target]
     iface, _ = wait_online(RECONNECT)
     if not iface:
         print("The Wi-Fi isn't connected: connect to it, then run this again.")
@@ -671,37 +682,46 @@ def keep_to_5ghz() -> bool:
     if not uuid:
         print("NetworkManager doesn't run this Wi-Fi, so its band is left as it is.")
         return False
-    before = run("nmcli", "-g", "802-11-wireless.band", "connection", "show", "uuid", uuid).stdout.strip()
-    if before:
-        print(f"{now['ssid']} is already kept to {'5 GHz' if before == 'a' else '2.4 GHz'}.")
+    current = run("nmcli", "-g", "802-11-wireless.band", "connection", "show", "uuid", uuid).stdout.strip()
+    if current == target or (current and not chosen):
+        print(f"{now['ssid']} is already kept to {BAND_NAME.get(current, current)}."
+              + ("" if current == target else " `halcyon wifi steady -G 5` or `-G 24` picks the band."))
         return True
-    if band(now["freq"]) != "5 GHz" and not has_5ghz(iface, now["ssid"]):
-        print(f"{now['ssid']} has no 5 GHz in range here, so there is nothing to hop to.")
-        return True
-    print(f"Keeping {now['ssid']} to 5 GHz (the Wi-Fi reconnects)...", flush=True)
+    if band(now["freq"]) != name and not has_band(iface, now["ssid"], target == "a"):
+        print(f"{now['ssid']} has no {name} in range here, so there is nothing to move to.")
+        return target == "a"    # nothing to fix on 5 GHz; asked for 2.4 GHz and it isn't there: say it didn't happen
+    print(f"Keeping {now['ssid']} to {name} (the Wi-Fi reconnects)...", flush=True)
     works = False
-    remember({**kept(), uuid: before})    # first, so that it can be undone whatever happens next
+    # The band it had before Halcyon changed it first, so that `steady off` can give that back whatever happens next.
+    first = kept().get(uuid, current)
+    remember({**kept(), uuid: first})
     try:
-        if not set_band(uuid, "a"):
+        if not set_band(uuid, target):
             print("NetworkManager didn't allow the change.")
             return False
         join(uuid)
         iface, router = wait_online(RECONNECT)
         now = link(iface) if iface else {"freq": 0, "signal": ""}
         level = re.match(r"-?\d+", now["signal"])
-        near = bool(level) and int(level.group()) > TOO_WEAK
-        works = band(now["freq"]) == "5 GHz" and near and "time=" in run(
+        # 5 GHz reaches less far: too weak there, and 2.4 GHz is the better band. 2.4 GHz only has to answer.
+        near = target != "a" or (bool(level) and int(level.group()) > TOO_WEAK)
+        works = band(now["freq"]) == name and near and "time=" in run(
             "ping", "-n", "-I", iface, "-i", "0.2", "-c", "10", "-W", "2", router, timeout=30).stdout
     finally:
         if not works:
             print("That didn't work well here, so it is put back as it was.", flush=True)
-            set_band(uuid, before)
+            set_band(uuid, current)
             join(uuid)
             wait_online(RECONNECT)
-            remember({u: b for u, b in kept().items() if u != uuid})
+            if current == first:
+                remember({u: b for u, b in kept().items() if u != uuid})
     if works:
-        print(f"{now['ssid']} stays on 5 GHz ({now['signal']}).")
+        print(f"{now['ssid']} stays on {name} ({now['signal']}).")
     return works
+
+
+def keep_to_5ghz() -> bool:
+    return keep_to_band("a")
 
 
 def release(path: Path | None = None, rejoin: bool = True) -> None:
@@ -717,7 +737,7 @@ def release(path: Path | None = None, rejoin: bool = True) -> None:
         remember({}, path)
 
 
-def steady(off: bool) -> int:
+def steady(off: bool, target: str | None = None) -> int:
     if off:
         release()
         done = as_root("remove-guard")
@@ -732,8 +752,10 @@ def steady(off: bool) -> int:
         print("Setting up the guard that starts a stuck card again (this part needs your password)...", flush=True)
         guarded = as_root("install-guard")
         print("The guard is on." if guarded else "The guard could not be set up.")
-    held = keep_to_5ghz()
-    if guarded and driver(iface).startswith("mwifiex") and kept() and as_root("adopt", *kept()):
+    held = keep_to_band(target or "a", chosen=target is not None)
+    # The guard looks after networks kept to 5 GHz (it gives 2.4 GHz back out of their reach). One kept to 2.4 GHz
+    # is the person's choice, which the guard already leaves alone.
+    if guarded and target != "bg" and driver(iface).startswith("mwifiex") and kept() and as_root("adopt", *kept()):
         remember({})
     print("\nTo undo all of this: halcyon wifi steady off")
     return 0 if guarded and held else 1
@@ -780,11 +802,19 @@ def details(iface: str) -> None:
 
 def main() -> int:
     if sys.argv[1:2] == ["steady"]:
+        rest, target = sys.argv[2:], None
+        if "-G" in rest:
+            at = rest.index("-G")
+            choice = rest[at + 1] if at + 1 < len(rest) else ""
+            if choice not in BANDS:
+                print("-G takes 24 (2.4 GHz) or 5 (5 GHz)", file=sys.stderr)
+                return 2
+            target, rest = BANDS[choice], rest[:at] + rest[at + 2:]
         for tool in ("iw", "ping", "ip", "nmcli"):
             if not shutil.which(tool):
-                print(f"This needs {tool}.", file=sys.stderr)
+                print(f"This needs {tool} (sudo pacman -S iw iputils iproute2 networkmanager).", file=sys.stderr)
                 return 1
-        return steady(off=sys.argv[2:] == ["off"])
+        return steady(off=rest == ["off"], target=target)
     if os.geteuid() != 0 and not os.environ.get("HALCYON_SPEED_NO_ROOT"):
         return subprocess.run(["sudo", sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
     modes = {"guard": guard, "restart": restart, "install-guard": install_guard, "remove-guard": remove_guard,

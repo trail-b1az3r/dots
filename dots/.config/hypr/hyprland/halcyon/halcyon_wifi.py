@@ -7,6 +7,7 @@
     halcyon wifi report     everything above plus NetworkManager's log, in one file to send when it still fails
     halcyon wifi speed      connected but slow: tries the usual causes one by one and says which it is
     halcyon wifi steady     a Surface's lasting fix: a guard for a stuck card, and no hopping between bands (steady off)
+    halcyon wifi steady -G 24|5   the same, keeping the network to 2.4 GHz (24) or 5 GHz (5, the default)
     halcyon wifi restart    load the card's driver again: a stuck card (connected, but crawling) works again
     halcyon wifi --json
 
@@ -620,11 +621,16 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="halcyon wifi", description="Wi-Fi when Hyprland starts.")
     parser.add_argument("action", nargs="?", default="status", choices=("status", "boot", "fix", "report", "speed", "restart", "steady"))
     parser.add_argument("off", nargs="?", choices=("off",), help="steady: undo it")
+    parser.add_argument("-G", dest="band", choices=("24", "2.4", "5"), help="steady: keep the network to 2.4 GHz (24) or 5 GHz (5, the default)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="fix: say what it would do")
     args = parser.parse_args(argv)
     if args.action in ("speed", "restart", "steady"):
+        if args.band and args.action != "steady":
+            parser.error("-G is for `halcyon wifi steady`")
         extra = [] if args.action == "speed" else [args.action, *(["off"] if args.off else [])]
+        if args.action == "steady" and args.band:
+            extra += ["-G", args.band]
         return subprocess.run([sys.executable, str(HERE / "halcyon_wifi_speed.py"), *extra], check=False).returncode
     if nmx_running():
         if args.action == "boot":

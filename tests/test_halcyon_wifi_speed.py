@@ -207,6 +207,42 @@ class WifiSpeedTest(unittest.TestCase):
         self.assertIn("put back as it was", done.stdout)
         self.assertEqual(json.loads((self.tmp / "state/halcyon/wifi-5ghz.json").read_text()), {})
 
+    def test_steady_g_24_keeps_the_network_to_2_4_ghz(self):
+        done, state = self.steady("-G", "24")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual((state["band"], state["up"]), ("bg", True))
+        self.assertIn("Home: Net stays on 2.4 GHz", done.stdout)
+        # Not handed to the guard, which looks after 5 GHz only; steady off still knows the band it had.
+        self.assertFalse((self.tmp / "var/kept.json").exists())
+        self.assertEqual(json.loads((self.tmp / "state/halcyon/wifi-5ghz.json").read_text()), {"uuid-1": ""})
+        done, state = self.steady("off")
+        self.assertEqual((done.returncode, state["band"]), (0, ""))
+
+    def test_steady_g_moves_a_network_already_kept_to_the_other_band(self):
+        self.fake.write_text(json.dumps({"ps": "off", "band": "bg", "up": True, "reloaded": False, "thermald": True, "log": []}))
+        done, state = self.steady("-G", "5")
+        self.assertEqual((done.returncode, state["band"]), (0, "a"), done.stdout)
+        self.assertIn("stays on 5 GHz", done.stdout)
+        # Asking again for the band it is on changes nothing.
+        done, state = self.steady("-G", "5")
+        self.assertIn("already kept to 5 GHz", done.stdout)
+        self.assertEqual([line for line in state["log"] if " modify " in line],
+                         ["nmcli connection modify uuid uuid-1 802-11-wireless.band a"])
+
+    def test_steady_without_g_leaves_a_band_already_chosen(self):
+        self.fake.write_text(json.dumps({"ps": "off", "band": "bg", "up": True, "reloaded": False, "thermald": True, "log": []}))
+        done, state = self.steady()
+        self.assertEqual((done.returncode, state["band"]), (0, "bg"))
+        self.assertIn("already kept to 2.4 GHz", done.stdout)
+        self.assertIn("-G 5", done.stdout)
+
+    def test_steady_g_takes_only_24_or_5(self):
+        for bad in (["-G"], ["-G", "6"]):
+            done = subprocess.run([sys.executable, str(HALCYON / "halcyon_wifi_speed.py"), "steady", *bad],
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("24 (2.4 GHz) or 5", done.stderr)
+
     def bands(self, on="2.4", speeds=(1.0,), low=(20, 10), high=(3, 1), crowded=False, signal5=-60, both=True, held="", rate=0,
               ping=3, metered="no", flags="0 (none)", passes=1):
         """One network, played through Bands.online. Returns (the band it is held to, the bands it was on, speed tests)."""
